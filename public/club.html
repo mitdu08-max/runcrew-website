@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Espace Club RunCrew — Portail clubs d'athlétisme et entraîneurs</title>
-  <meta name="description" content="Espace Club RunCrew : cockpit en direct pour vos entraîneurs, planning des séances et présences, code club pour vos licenciés. Accès pilote offert pour la saison 2026.">
+  <title>Espace Club &amp; Coach RunCrew — Portail clubs, associations et coachs indépendants</title>
+  <meta name="description" content="Portail RunCrew pour clubs, associations et coachs sportifs indépendants : interface dédiée activée par code confidentiel, coachs illimités en club, suivi live de 10 à 150 sportifs, 0 € pour vos licenciés et élèves.">
   <link rel="canonical" href="https://runcrew.fr/club">
   <meta name="theme-color" content="#090E17">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RunCrew">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:url" content="https://runcrew.fr/club">
-  <meta property="og:title" content="Espace Club RunCrew — Pilotez vos séances en direct">
-  <meta property="og:description" content="Cockpit en direct pour les entraîneurs, planning et présences, application gratuite pour tous vos licenciés.">
+  <meta property="og:title" content="Espace Club &amp; Coach RunCrew — Pilotez vos séances en direct">
+  <meta property="og:description" content="Interface dédiée pour vos entraîneurs, logo de votre club, suivi en direct de vos groupes et accès 100 % gratuit pour vos licenciés et élèves.">
   <meta property="og:image" content="https://runcrew.fr/og-image.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -47,7 +47,8 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
 </svg>
 
@@ -60,14 +61,14 @@
       <a href="/#vues">La course</a>
       <a href="/#fonctionnalites">Fonctionnalités</a>
       <a href="/#securite">Sécurité</a>
-      <a href="/club" aria-current="page">Clubs</a>
-      <a href="/#tarifs">Tarifs</a>
-      <a href="/#faq">FAQ</a>
+      <a href="/club" aria-current="page">Clubs &amp; Coachs</a>
+      <a href="#formules">Formules</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-actions">
       <span id="navVisitorLinks" style="display:flex;align-items:center;gap:10px">
         <button class="btn btn-outline btn-sm" type="button" data-action="goToAuth" data-arg="login">Se connecter</button>
-        <button class="btn btn-primary btn-sm" type="button" data-action="goToAuth" data-arg="register">Inscrire mon club</button>
+        <button class="btn btn-primary btn-sm" type="button" data-action="goToAuth" data-arg="register">Créer mon espace</button>
       </span>
       <span id="navUserLinks" style="display:none;align-items:center;gap:10px">
         <span class="nav-club-name" id="navClubName"></span>
@@ -84,18 +85,156 @@
   <div id="visitorView">
     <section class="club-hero" aria-labelledby="club-title">
       <div class="container">
-        <span class="eyebrow">Espace clubs &amp; entraîneurs · Saison 2026</span>
-        <h1 class="display" id="club-title">Pilotez votre club<br><span class="accent">en direct sur le terrain.</span></h1>
-        <p class="lead">Un portail web pour votre structure, un cockpit d'entraînement live pour vos coachs sur la piste et en nature, et une application <strong>gratuite pour tous vos licenciés</strong>. Calendrier des séances, présences, bilans.</p>
+        <span class="eyebrow">Espace Clubs, Associations &amp; Coachs Indépendants</span>
+        <h1 class="display" id="club-title">Votre propre interface<br><span class="accent">Club &amp; Coach sur RunCrew.</span></h1>
+        <p class="lead">Inscrivez votre <strong>club</strong> ou votre <strong>activité de coaching indépendant</strong> sur runcrew.fr, ajoutez votre logo et vos entraîneurs, puis débloquez votre cockpit terrain dans l'application grâce à votre <strong>code confidentiel</strong>. Pour vos licenciés et élèves : <strong>100 % gratuit</strong>.</p>
         <div class="hero-actions">
-          <button class="btn btn-primary" type="button" data-action="goToAuth" data-arg="register">Créer l'espace de mon club <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="btn btn-primary" type="button" data-action="goToAuth" data-arg="register">Créer mon espace Club / Coach <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <a class="btn btn-outline" href="#formules">Voir les formules</a>
           <button class="btn btn-outline" type="button" data-action="goToAuth" data-arg="login">Déjà inscrit ? Se connecter</button>
         </div>
         <ul class="hero-facts" aria-label="En bref">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 0 € pour vos coureurs</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Accès pilote offert en 2026</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Inscription en 2 minutes</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 0 € pour vos licenciés &amp; élèves</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Entraîneurs illimités en formule Club</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Logo du club &amp; codes personnels par coach</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Suivi en direct partout en Europe</li>
         </ul>
+      </div>
+    </section>
+
+    <!-- Comment ça marche en 3 étapes -->
+    <section class="how-section" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Parcours en 3 étapes</span>
+          <h2 class="display" id="how-title">De votre portail web<br>au cockpit terrain en 2 minutes.</h2>
+        </div>
+        <div class="how-grid">
+          <article class="how-step">
+            <span class="how-num">01</span>
+            <h3>Inscrivez votre club ou entreprise</h3>
+            <p>Choisissez votre formule (<strong>Coach indépendant</strong> ou <strong>Club / Asso</strong>), importez votre logo et renseignez vos entraîneurs — qu'ils soient 1, 3 ou 8.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-num">02</span>
+            <h3>Chaque coach reçoit son code confidentiel</h3>
+            <p>Dans son application RunCrew, chaque entraîneur saisit son <strong>code confidentiel personnel</strong> pour basculer de l'interface Sportif vers son <strong>Espace Club / Coach</strong>.</p>
+          </article>
+          <article class="how-step">
+            <span class="how-num">03</span>
+            <h3>Vos sportifs rejoignent gratuitement</h3>
+            <p>Chaque entraîneur partage <strong>son code séance modifiable</strong> (ou assigne son groupe). Ses athlètes rejoignent la séance en direct gratuitement — même à l'autre bout de l'Europe.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grille tarifaire 4 paliers -->
+    <section class="pricing-section" id="formules" aria-labelledby="pricing-title">
+      <div class="container">
+        <div class="pricing-top">
+          <div class="section-head">
+            <span class="eyebrow">Tarifs transparents</span>
+            <h2 class="display" id="pricing-title">Un abonnement pour la structure.<br>Gratuit pour tous vos sportifs.</h2>
+            <p class="lead">Tarifs dégressifs selon le nombre de sportifs suivis. Facturation mensuelle ou annuelle avec facture club.</p>
+          </div>
+          <div class="billing-switch" role="group" aria-label="Périodicité de facturation">
+            <button class="billing-btn active" type="button" id="billMonthlyBtn" data-action="setBillingCycle" data-arg="monthly">Mensuel</button>
+            <button class="billing-btn" type="button" id="billAnnualBtn" data-action="setBillingCycle" data-arg="annual">Annuel <span class="billing-save">2 mois offerts</span></button>
+          </div>
+        </div>
+
+        <div class="club-plans-grid" id="clubPlansGrid">
+          <!-- Palier 1 : Coach 10 -->
+          <article class="club-plan" data-plan-card="coach_10">
+            <div>
+              <span class="plan-kind coach">Coach indépendant</span>
+              <h3>Coach 10</h3>
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-monthly="19,90 €" data-price-annual="199 €">19,90 €</span>
+                <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
+              </div>
+              <div class="plan-subprice" data-sub-monthly="Soit 1,99 € / athlète · sans engagement" data-sub-annual="Soit 16,58 € / mois · 2 mois offerts">Soit 1,99 € / athlète · sans engagement</div>
+              <ul class="plan-features">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>10 sportifs en direct</strong></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 1 accès Coach (code confidentiel)</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Code séance modifiable à volonté</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Logo &amp; identité de votre coaching</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 0 € pour vos élèves suivis</li>
+              </ul>
+            </div>
+            <button class="btn btn-outline" type="button" data-action="selectPlan" data-arg="coach_10">Choisir Coach 10</button>
+          </article>
+
+          <!-- Palier 2 : Coach 25 -->
+          <article class="club-plan" data-plan-card="coach_25">
+            <div>
+              <span class="plan-kind coach">Coach indépendant</span>
+              <h3>Coach 25</h3>
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-monthly="34,90 €" data-price-annual="349 €">34,90 €</span>
+                <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
+              </div>
+              <div class="plan-subprice" data-sub-monthly="Soit 1,40 € / athlète · sans engagement" data-sub-annual="Soit 29,08 € / mois · 2 mois offerts">Soit 1,40 € / athlète · sans engagement</div>
+              <ul class="plan-features">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>25 sportifs en direct</strong></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 1 accès Coach (code confidentiel)</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Code séance modifiable &amp; groupes A/B</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Suivi live Europe entière + vocaux</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 0 € pour vos élèves suivis</li>
+              </ul>
+            </div>
+            <button class="btn btn-outline" type="button" data-action="selectPlan" data-arg="coach_25">Choisir Coach 25</button>
+          </article>
+
+          <!-- Palier 3 : Club 60 (Populaire) -->
+          <article class="club-plan featured" data-plan-card="club_60">
+            <span class="plan-ribbon">Populaire</span>
+            <div>
+              <span class="plan-kind club">Club &amp; Association</span>
+              <h3>Club 60</h3>
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-monthly="59 €" data-price-annual="590 €">59 €</span>
+                <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
+              </div>
+              <div class="plan-subprice" data-sub-monthly="Soit 0,98 € / licencié · sans engagement" data-sub-annual="Soit 49,17 € / mois · 2 mois offerts">Soit 0,98 € / licencié · sans engagement</div>
+              <ul class="plan-features">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>60 licenciés gratuits</strong></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> <strong>Entraîneurs illimités</strong> (codes perso)</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Séances simultanées par groupe</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Logo &amp; couleurs du club dans l'app</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Planning, présences &amp; bilans AG</li>
+              </ul>
+            </div>
+            <button class="btn btn-primary" type="button" data-action="selectPlan" data-arg="club_60">Choisir Club 60</button>
+          </article>
+
+          <!-- Palier 4 : Club 150 -->
+          <article class="club-plan" data-plan-card="club_150">
+            <div>
+              <span class="plan-kind club">Club &amp; Association</span>
+              <h3>Club 150</h3>
+              <div class="plan-price-row">
+                <span class="plan-price" data-price-monthly="89 €" data-price-annual="890 €">89 €</span>
+                <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
+              </div>
+              <div class="plan-subprice" data-sub-monthly="Soit 0,59 € / licencié · sans engagement" data-sub-annual="Soit 74,17 € / mois · 2 mois offerts">Soit 0,59 € / licencié · sans engagement</div>
+              <ul class="plan-features">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>150 licenciés gratuits</strong></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> <strong>Entraîneurs illimités</strong> (ex. 8+ coachs)</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Chaque coach gère son groupe &amp; code</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Logo &amp; identité club complète</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Facture club PDF &amp; support prioritaire</li>
+              </ul>
+            </div>
+            <button class="btn btn-outline" type="button" data-action="selectPlan" data-arg="club_150">Choisir Club 150</button>
+          </article>
+        </div>
+
+        <div class="pricing-note">
+          <span><strong>Plus de 150 licenciés ou ligue ?</strong> Contactez-nous à <a href="mailto:runcrew.app@gmail.com?subject=Forfait%20Grand%20Club%20RunCrew" class="link-btn">runcrew.app@gmail.com</a> pour un devis annuel sur mesure.</span>
+          <span><strong>Phase lancement :</strong> créez votre espace dès maintenant pour préparer votre logo, vos entraîneurs et vos codes.</span>
+        </div>
       </div>
     </section>
 
@@ -103,7 +242,7 @@
     <section class="auth-section" id="acces" aria-label="Inscription et connexion">
       <div class="container auth-wrap">
         <div class="auth-tabs">
-          <button class="auth-tab-btn active" id="tabBtnRegister" type="button" data-action="showAuthTab" data-arg="register">Inscrire un nouveau club</button>
+          <button class="auth-tab-btn active" id="tabBtnRegister" type="button" data-action="showAuthTab" data-arg="register">Inscrire un club ou un coach</button>
           <button class="auth-tab-btn" id="tabBtnLogin" type="button" data-action="showAuthTab" data-arg="login">Déjà inscrit ? Se connecter</button>
         </div>
 
@@ -111,36 +250,103 @@
           <!-- Formulaire 1 : création -->
           <div id="registerFormBox">
             <div class="auth-header">
-              <h2>Créer l'espace officiel de votre club</h2>
-              <p>Accès pilote offert pour la saison 2026. Vous accédez immédiatement à votre tableau de bord.</p>
+              <h2>Créer votre espace Club ou Coach</h2>
+              <p>Renseignez votre structure, votre logo et votre formule : votre tableau de bord et vos codes d'accès sont générés immédiatement.</p>
             </div>
 
             <form id="clubRegisterForm" novalidate>
-              <div class="form-group-title"><b>01</b> Identité de la structure</div>
+              <div class="form-group-title"><b>01</b> Type d'espace &amp; formule</div>
+
+              <div class="mode-picker" role="group" aria-label="Type d'espace">
+                <button type="button" class="mode-card active" id="modeClubBtn" data-action="setStructureMode" data-arg="club">
+                  <div class="mode-card-title">Club / Association <span class="mode-card-tag">Multi-coachs</span></div>
+                  <p>Athlé, trail, triathlon ou asso running. Entraîneurs illimités avec chacun son code et son groupe.</p>
+                </button>
+                <button type="button" class="mode-card" id="modeCoachBtn" data-action="setStructureMode" data-arg="coach">
+                  <div class="mode-card-title">Coach indépendant <span class="mode-card-tag">Solo Pro</span></div>
+                  <p>Entreprise ou coach sportif à votre compte. 10 ou 25 athlètes en direct, code séance modifiable.</p>
+                </button>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="regPlanSelect">Formule choisie <span class="req">*</span></label>
+                  <select id="regPlanSelect" required>
+                    <option value="club_60" selected>Club 60 — jusqu'à 60 licenciés (59 €/mois)</option>
+                    <option value="club_150">Club 150 — jusqu'à 150 licenciés (89 €/mois)</option>
+                    <option value="coach_10">Coach 10 — jusqu'à 10 en direct (19,90 €/mois)</option>
+                    <option value="coach_25">Coach 25 — jusqu'à 25 en direct (34,90 €/mois)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="regBillingCycle">Périodicité souhaitée <span class="req">*</span></label>
+                  <select id="regBillingCycle" required>
+                    <option value="monthly">Mensuelle (sans engagement)</option>
+                    <option value="annual">Annuelle (2 mois offerts · facture club)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="plan-summary-bar" id="regPlanSummary">
+                <div>
+                  <strong id="regSummaryTitle">Club 60 · Jusqu'à 60 licenciés gratuits</strong>
+                  <span id="regSummaryDesc">Entraîneurs illimités, logo du club, codes personnels par coach.</span>
+                </div>
+                <div class="plan-summary-price" id="regSummaryPrice">59 € / mois</div>
+              </div>
+
+              <div class="form-group-title"><b>02</b> Identité, logo &amp; couleurs</div>
+
+              <div class="brand-setup-grid">
+                <div class="logo-upload-wrap">
+                  <div class="logo-preview" id="regLogoPreview" aria-hidden="true">R</div>
+                  <div class="logo-upload-actions">
+                    <label for="regLogoInput" style="font-size:0.88rem;font-weight:600;color:var(--text)">Logo du club ou photo coach</label>
+                    <div class="logo-upload-btns">
+                      <button class="btn btn-outline btn-xs" type="button" data-action="triggerLogoUpload" data-arg="reg"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg> Importer un logo</button>
+                      <button class="btn btn-danger btn-xs" type="button" id="regLogoClearBtn" data-action="clearLogo" data-arg="reg" style="display:none">Retirer</button>
+                    </div>
+                    <input type="file" id="regLogoInput" class="file-input-hidden" accept="image/png,image/jpeg,image/webp">
+                    <small style="margin-top:2px;color:var(--muted);font-size:0.78rem">PNG, JPG ou WebP · redimensionné automatiquement.</small>
+                  </div>
+                </div>
+                <div>
+                  <span style="display:block;font-size:0.88rem;font-weight:600;color:var(--text)">Couleur de votre espace</span>
+                  <div class="color-swatches" id="regColorSwatches" role="group" aria-label="Couleur du club">
+                    <button type="button" class="color-swatch active" style="background:#FF5500" data-action="pickColor" data-arg="reg:#FF5500" aria-label="Orange RunCrew"></button>
+                    <button type="button" class="color-swatch" style="background:#00C2FF" data-action="pickColor" data-arg="reg:#00C2FF" aria-label="Bleu Athlé"></button>
+                    <button type="button" class="color-swatch" style="background:#22C55E" data-action="pickColor" data-arg="reg:#22C55E" aria-label="Vert Trail"></button>
+                    <button type="button" class="color-swatch" style="background:#EF4444" data-action="pickColor" data-arg="reg:#EF4444" aria-label="Rouge Piste"></button>
+                    <button type="button" class="color-swatch" style="background:#F59E0B" data-action="pickColor" data-arg="reg:#F59E0B" aria-label="Or Endurance"></button>
+                    <button type="button" class="color-swatch" style="background:#A855F7" data-action="pickColor" data-arg="reg:#A855F7" aria-label="Violet Ultra"></button>
+                  </div>
+                </div>
+              </div>
 
               <div class="field">
-                <label for="regClubName">Nom officiel du club ou de la structure <span class="req">*</span></label>
+                <label for="regClubName" id="regClubNameLabel">Nom officiel du club ou de l'association <span class="req">*</span></label>
                 <input type="text" id="regClubName" name="clubName" required autocomplete="organization" placeholder="Ex : Athlétic Club Estérel, Team Trail 83…">
               </div>
 
               <div class="form-grid-2">
                 <div class="field">
-                  <label for="regClubType">Type de structure <span class="req">*</span></label>
+                  <label for="regClubType">Discipline / activité <span class="req">*</span></label>
                   <select id="regClubType" required>
                     <option value="athle">Club d'athlétisme (FFA)</option>
-                    <option value="triathlon">Club de triathlon (FFTRI)</option>
-                    <option value="running_asso">Association running / loisir</option>
                     <option value="trail">Club / team trail</option>
+                    <option value="running_asso">Association running / loisir</option>
+                    <option value="triathlon">Club de triathlon (FFTRI)</option>
                     <option value="coach_pro">Coach sportif indépendant</option>
                     <option value="autre">Autre structure sportive</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="regMemberCount">Nombre d'adhérents estimé <span class="req">*</span></label>
+                  <label for="regMemberCount" id="regMemberCountLabel">Nombre de licenciés / athlètes estimé <span class="req">*</span></label>
                   <select id="regMemberCount" required>
-                    <option value="10-30">10 à 30 licenciés</option>
-                    <option value="30-75">30 à 75 licenciés</option>
-                    <option value="75-150">75 à 150 licenciés</option>
+                    <option value="1-10">1 à 10 sportifs</option>
+                    <option value="10-25">10 à 25 sportifs</option>
+                    <option value="25-60" selected>25 à 60 licenciés</option>
+                    <option value="60-150">60 à 150 licenciés</option>
                     <option value="150+">Plus de 150 licenciés</option>
                   </select>
                 </div>
@@ -157,7 +363,7 @@
                 </div>
               </div>
 
-              <div class="form-group-title"><b>02</b> Responsable de la structure</div>
+              <div class="form-group-title"><b>03</b> Responsable &amp; identifiants du portail</div>
 
               <div class="form-grid-2">
                 <div class="field">
@@ -165,10 +371,11 @@
                   <input type="text" id="regContactName" required autocomplete="name" placeholder="Ex : Marc Dupont">
                 </div>
                 <div class="field">
-                  <label for="regContactRole">Fonction dans le club <span class="req">*</span></label>
+                  <label for="regContactRole">Fonction <span class="req">*</span></label>
                   <select id="regContactRole" required>
-                    <option value="president">Président(e)</option>
+                    <option value="president">Président(e) de club</option>
                     <option value="head_coach">Entraîneur principal</option>
+                    <option value="coach_solo">Coach sportif indépendant</option>
                     <option value="coach">Entraîneur / coach</option>
                     <option value="treasurer">Trésorier / secrétaire</option>
                   </select>
@@ -177,9 +384,9 @@
 
               <div class="form-grid-2">
                 <div class="field">
-                  <label for="regEmail">Email officiel du club <span class="req">*</span></label>
+                  <label for="regEmail">Email officiel <span class="req">*</span></label>
                   <input type="email" id="regEmail" required autocomplete="email" placeholder="contact@votre-club.fr">
-                  <small>Servira d'identifiant de connexion au portail.</small>
+                  <small>Servira d'identifiant de connexion au portail et pour vos factures.</small>
                 </div>
                 <div class="field">
                   <label for="regPhone">Téléphone <span class="req">*</span></label>
@@ -188,46 +395,52 @@
               </div>
 
               <div class="field">
-                <label for="regPassword">Mot de passe de gestion du club <span class="req">*</span></label>
+                <label for="regPassword">Mot de passe du portail <span class="req">*</span></label>
                 <input type="password" id="regPassword" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum">
-                <small>Choisissez un mot de passe que vous n'utilisez nulle part ailleurs.</small>
+                <small>Choisissez un mot de passe unique pour administrer votre structure.</small>
               </div>
 
-              <div class="form-group-title"><b>03</b> Premier entraîneur (optionnel)</div>
+              <div class="form-group-title" id="regFirstCoachTitle"><b>04</b> Premier entraîneur &amp; groupe (optionnel)</div>
 
-              <div class="field">
-                <label for="regFirstCoach">Prénom et spécialité d'un premier entraîneur</label>
-                <input type="text" id="regFirstCoach" placeholder="Ex : Sophie (VMA piste)">
-                <small>Vous pourrez gérer toute l'équipe d'entraîneurs depuis le tableau de bord.</small>
+              <div class="form-grid-2" id="regFirstCoachRow">
+                <div class="field">
+                  <label for="regFirstCoach">Prénom d'un premier entraîneur</label>
+                  <input type="text" id="regFirstCoach" placeholder="Ex : Sophie">
+                  <small>Son code confidentiel Coach sera créé automatiquement.</small>
+                </div>
+                <div class="field">
+                  <label for="regFirstCoachGroup">Nom de son groupe</label>
+                  <input type="text" id="regFirstCoachGroup" placeholder="Ex : Groupe VMA / Trail">
+                </div>
               </div>
 
-              <button type="submit" class="btn btn-primary submit-btn" id="regSubmitBtn">Créer l'espace club et accéder au tableau de bord</button>
+              <button type="submit" class="btn btn-primary submit-btn" id="regSubmitBtn">Créer mon espace &amp; générer mes codes</button>
               <div id="regErrorBox" class="error-msg" role="alert"></div>
-              <p class="form-foot"><span>En créant un espace club, vous acceptez les <a class="link-btn" href="/cgu">conditions d'utilisation</a> et la <a class="link-btn" href="/privacy">politique de confidentialité</a>.</span></p>
+              <p class="form-foot"><span>En créant votre espace, vous acceptez les <a class="link-btn" href="/cgu">CGU</a>, les <a class="link-btn" href="/cgv">CGV</a> et la <a class="link-btn" href="/privacy">politique de confidentialité</a>.</span></p>
             </form>
           </div>
 
           <!-- Formulaire 2 : connexion -->
           <div id="loginFormBox" style="display:none">
             <div class="auth-header">
-              <h2>Connexion à l'espace club</h2>
-              <p>Accédez à votre tableau de bord, vos entraîneurs et vos séances.</p>
+              <h2>Connexion à votre espace Club / Coach</h2>
+              <p>Retrouvez vos entraîneurs, vos codes confidentiels d'activation, vos groupes et votre planning.</p>
             </div>
 
             <form id="clubLoginForm" novalidate>
               <div class="field">
-                <label for="loginEmail">Email du club <span class="req">*</span></label>
+                <label for="loginEmail">Email du compte <span class="req">*</span></label>
                 <input type="email" id="loginEmail" required autocomplete="username" placeholder="contact@votre-club.fr">
               </div>
               <div class="field">
                 <label for="loginPassword">Mot de passe <span class="req">*</span></label>
                 <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Votre mot de passe">
               </div>
-              <button type="submit" class="btn btn-primary submit-btn" id="loginSubmitBtn">Accéder à mon espace club</button>
+              <button type="submit" class="btn btn-primary submit-btn" id="loginSubmitBtn">Accéder à mon tableau de bord</button>
               <div id="loginErrorBox" class="error-msg" role="alert"></div>
               <p class="form-foot">
                 <button type="button" class="link-btn" id="forgotPwdBtn" data-action="sendPasswordReset">Mot de passe oublié ?</button>
-                <span>Pas encore d'espace ? <button type="button" class="link-btn" data-action="showAuthTab" data-arg="register">Inscrire mon club</button></span>
+                <span>Pas encore inscrit ? <button type="button" class="link-btn" data-action="showAuthTab" data-arg="register">Créer mon espace</button></span>
               </p>
             </form>
           </div>
@@ -240,64 +453,68 @@
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Pourquoi RunCrew</span>
-          <h2 class="display" id="avantages-title">Conçu pour les clubs,<br>les associations et leurs coachs.</h2>
-          <p class="lead">Moins d'administratif, plus de terrain. Tout ce dont un club a besoin pour organiser ses entraînements et suivre ses athlètes en séance.</p>
+          <h2 class="display" id="avantages-title">Pensé pour le terrain,<br>du coach solo au grand club.</h2>
+          <p class="lead">Moins d'administratif, zéro frais pour vos coureurs, et un vrai cockpit professionnel dans la poche de chaque entraîneur.</p>
         </div>
         <div class="club-pillars">
           <article class="card pillar-card">
-            <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></div>
-            <h3>Cockpit coach en direct</h3>
-            <p>Sur smartphone ou tablette au bord de la piste, vos entraîneurs visualisent en direct l'allure instantanée, le cardio et les zones cibles de chaque athlète du groupe.</p>
+            <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></div>
+            <h3>Un code confidentiel par entraîneur</h3>
+            <p>Votre club compte 8 entraîneurs ? Chacun figure dans votre espace, active son interface Coach dans RunCrew avec son code personnel et reste révocable en 1 clic.</p>
           </article>
           <article class="card pillar-card">
-            <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></div>
-            <h3>Planning et présences</h3>
-            <p>Fini les sondages dispersés sur WhatsApp. Vos licenciés voient le planning de la semaine et confirment leur présence en un clic. Le coach sait qui sera là avant d'arriver au stade.</p>
+            <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></div>
+            <h3>Suivi live aux 4 coins de l'Europe</h3>
+            <p>Au bord de la piste comme à distance, visualisez en direct la position, l'allure, le cardio et les zones cibles de vos athlètes et envoyez des consignes vocales.</p>
           </article>
           <article class="card pillar-card">
             <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
-            <h3>Deux groupes dans la même séance</h3>
-            <p>Animez simultanément le groupe performance (10 × 400 m à 90 s) et le groupe reprise (6 × 300 m) sans mélanger les chronos.</p>
+            <h3>Séances en parallèle &amp; groupes A/B</h3>
+            <p>Chaque entraîneur possède son propre code séance modifiable pour son groupe : le groupe Trail en forêt et le groupe VMA au stade tournent en même temps sans jamais se mélanger.</p>
           </article>
           <article class="card pillar-card">
             <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg></div>
-            <h3>Bilans pour le bureau</h3>
-            <p>À la clôture de chaque séance, un récapitulatif (chronos, cardio, présences) est archivé pour le club — utile pour les assemblées générales et les demandes de subventions.</p>
+            <h3>Facturation libre &amp; 0 € pour vos membres</h3>
+            <p>Vous restez 100 % libre de vos licences club ou tarifs de coaching privé. Vos sportifs téléchargent RunCrew et rejoignent vos séances gratuitement.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- FAQ clubs -->
+    <!-- FAQ -->
     <section class="section" id="faq" aria-labelledby="faq-club-title">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">FAQ</span>
-          <h2 class="display" id="faq-club-title">Questions fréquentes des clubs.</h2>
+          <h2 class="display" id="faq-club-title">Questions fréquentes Clubs &amp; Coachs.</h2>
         </div>
         <div class="faq">
           <details>
-            <summary>Nos adhérents doivent-ils payer l'application RunCrew ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Non. Une fois votre club inscrit, vos adhérents rejoignent la structure gratuitement avec votre code club. Ils ne paient rien pour participer aux entraînements organisés par vos coachs.</p></div>
+            <summary>Nos licenciés ou élèves doivent-ils payer un abonnement RunCrew ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer"><p>Non. L'accès aux séances de votre club ou de votre coaching est <strong>100 % gratuit</strong> pour vos sportifs dès lors que la structure est abonnée. S'ils souhaitent ensuite utiliser les fonctions solo avancées pour leurs sorties personnelles, ils peuvent prendre leur propre abonnement Sportif.</p></div>
           </details>
           <details>
-            <summary>Plusieurs entraîneurs peuvent-ils animer des séances en même temps ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Oui. Un entraîneur peut gérer la séance piste / VMA au stade pendant qu'un autre anime une sortie trail en forêt. Chacun dispose de son propre cockpit indépendant.</p></div>
+            <summary>Comment un entraîneur passe-t-il en interface Coach dans l'application ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer"><p>Dès que vous ajoutez un entraîneur sur ce portail, RunCrew génère son <strong>code confidentiel personnel</strong>. Il le saisit dans son application RunCrew pour basculer vers son espace Coach/Club, tout en pouvant repasser en mode Sportif en 1 tap pour ses propres sorties.</p></div>
           </details>
           <details>
-            <summary>Que coûte l'Espace Club ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>L'accès pilote est offert aux clubs pour la saison 2026. Les conditions des saisons suivantes seront annoncées à l'avance aux clubs inscrits, sans engagement de leur part.</p></div>
+            <summary>Un coach indépendant peut-il changer son code entre deux groupes ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer"><p>Oui. Chaque coach peut personnaliser ou régénérer son code séance quand il le souhaite, et l'envoyer uniquement aux sportifs (jusqu'à 10 ou 25 en direct selon la formule) qui participent à sa séance.</p></div>
           </details>
           <details>
-            <summary>Quelles données du club sont stockées, et où ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Les informations de la structure, de son responsable, de ses entraîneurs et de ses séances. Elles sont hébergées en Europe (Google Cloud / Firebase, Belgique) et ne sont jamais revendues. Détails dans la <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
+            <summary>Y a-t-il une limite au nombre d'entraîneurs dans un club ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer"><p>Non ! Les formules <strong>Club 60</strong> et <strong>Club 150</strong> incluent les <strong>entraîneurs illimités</strong> (2, 5, 8 entraîneurs ou plus) sans surcoût, chacun avec son code personnel et son groupe.</p></div>
+          </details>
+          <details>
+            <summary>Où sont hébergées nos données ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer"><p>Toutes les données sont hébergées en Europe (Google Cloud / Firebase, Belgique) et ne sont jamais revendues. Détails complets dans notre <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
           </details>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- ================= TABLEAU DE BORD ================= -->
+  <!-- ================= TABLEAU DE BORD V2 ================= -->
   <div id="dashboardView" style="display:none">
     <div class="container dashboard">
 
@@ -305,9 +522,10 @@
         <div class="dash-club-identity">
           <div class="dash-club-avatar" id="dashAvatar" aria-hidden="true">C</div>
           <div class="dash-club-title">
-            <h1 id="dashClubNameTitle">Votre club</h1>
+            <h1 id="dashClubNameTitle">Votre espace</h1>
             <div class="dash-club-meta">
-              <span class="dash-badge-status" id="dashPlanBadge">Plan pilote club 2026</span>
+              <span class="dash-badge-status" id="dashPlanBadge">Club 60</span>
+              <span class="dash-badge-capacity" id="dashCapacityBadge">Jusqu'à 60 licenciés</span>
               <span id="dashCityMeta"></span>
               <span id="dashContactMeta"></span>
             </div>
@@ -316,35 +534,52 @@
         <button class="btn btn-outline btn-sm" type="button" data-action="logoutClub"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg> Déconnexion</button>
       </div>
 
-      <div class="club-code-banner">
-        <div class="club-code-left">
-          <h3>Code officiel du club</h3>
-          <p>Donnez ce code à vos coureurs : ils rejoignent votre club <strong>gratuitement</strong> dans l'application RunCrew, onglet « Club ».</p>
+      <!-- Double bannière : Code Membres/Sportifs + Code Confidentiel Admin/Coach -->
+      <div class="codes-grid">
+        <div class="club-code-banner">
+          <div class="club-code-left">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> <span id="dashMemberCodeTitle">Code d'invitation licenciés / sportifs</span></h3>
+            <p id="dashMemberCodeDesc">Partagez ce code à vos coureurs : ils rejoignent votre structure <strong>gratuitement</strong> dans l'app RunCrew.</p>
+          </div>
+          <div class="club-code-display">
+            <div class="code-badge-large" id="dashClubCodeText">CODE</div>
+            <div class="code-actions">
+              <button class="btn btn-outline btn-xs" type="button" data-action="openEditCodeModal"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Personnaliser</button>
+              <button class="btn btn-outline btn-xs" type="button" data-action="copyClubInviteText"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copier l'invitation</button>
+            </div>
+          </div>
         </div>
-        <div class="club-code-display">
-          <div class="code-badge-large" id="dashClubCodeText">CODE</div>
-          <div class="code-actions">
-            <button class="btn btn-outline btn-xs" type="button" data-action="openEditCodeModal"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Personnaliser</button>
-            <button class="btn btn-outline btn-xs" type="button" data-action="copyClubInviteText"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copier le message d'invitation</button>
+
+        <div class="club-code-banner coach-access">
+          <div class="club-code-left">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Code confidentiel d'activation Coach</h3>
+            <p>Votre code personnel pour basculer votre app RunCrew vers l'<strong>interface Club / Coach</strong>. Ne le partagez pas aux sportifs.</p>
+          </div>
+          <div class="club-code-display">
+            <div class="code-badge-large compact" id="dashAdminCoachCode">RC-XXXX-XXXX</div>
+            <div class="code-actions">
+              <button class="btn btn-outline btn-xs" type="button" data-action="copyAdminCoachCode"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copier le code</button>
+              <button class="btn btn-outline btn-xs" type="button" data-action="regenerateAdminCoachCode"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Régénérer</button>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="dash-tabs" role="group" aria-label="Sections du tableau de bord">
-        <button class="dash-tab-btn active" type="button" data-action="switchDashTab" data-arg="coaches">Entraîneurs (<span id="coachesCount">0</span>)</button>
+        <button class="dash-tab-btn active" type="button" data-action="switchDashTab" data-arg="coaches">Entraîneurs &amp; Groupes (<span id="coachesCount">0</span>)</button>
         <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="sessions">Planning (<span id="sessionsCount">0</span>)</button>
         <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="stats">Bilans</button>
-        <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="settings">Fiche du club</button>
+        <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="settings">Fiche &amp; Formule</button>
       </div>
 
-      <!-- Onglet 1 : entraîneurs -->
+      <!-- Onglet 1 : entraîneurs & codes individuels -->
       <div id="tabCoaches" class="tab-content active">
         <div class="tab-head">
           <div>
-            <h2>Équipe des entraîneurs</h2>
-            <p>Les coachs autorisés à animer les séances et à piloter le cockpit en direct.</p>
+            <h2 id="tabCoachesTitle">Équipe des entraîneurs</h2>
+            <p id="tabCoachesSubtitle">Chaque entraîneur dispose de son propre code confidentiel d'activation Coach et de son code séance modifiable pour son groupe.</p>
           </div>
-          <button class="btn btn-primary btn-sm" type="button" data-action="openAddCoachModal"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un entraîneur</button>
+          <button class="btn btn-primary btn-sm" id="btnAddCoach" type="button" data-action="openAddCoachModal"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un entraîneur</button>
         </div>
         <div class="coaches-grid" id="coachesListGrid"></div>
       </div>
@@ -354,7 +589,7 @@
         <div class="tab-head">
           <div>
             <h2>Calendrier des entraînements</h2>
-            <p>Vos athlètes consultent ces séances dans l'application et indiquent s'ils sont présents ou absents.</p>
+            <p>Vos athlètes consultent ces séances dans l'application et confirment leur présence en 1 tap.</p>
           </div>
           <button class="btn btn-primary btn-sm" type="button" data-action="openAddSessionModal"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Programmer une séance</button>
         </div>
@@ -364,52 +599,111 @@
       <!-- Onglet 3 : bilans -->
       <div id="tabStats" class="tab-content">
         <div class="kpis">
-          <div class="kpi"><span class="kpi-val" id="statMembersCount">–</span><span class="kpi-label">Licenciés déclarés</span></div>
-          <div class="kpi"><span class="kpi-val" id="statCoachesCount">0</span><span class="kpi-label">Entraîneurs</span></div>
+          <div class="kpi"><span class="kpi-val" id="statCapacityMax">60</span><span class="kpi-label" id="statCapacityLabel">Capacité formule</span></div>
+          <div class="kpi"><span class="kpi-val" id="statMembersCount">–</span><span class="kpi-label">Sportifs déclarés</span></div>
+          <div class="kpi"><span class="kpi-val" id="statCoachesCount">0</span><span class="kpi-label">Entraîneurs actifs</span></div>
           <div class="kpi"><span class="kpi-val" id="statSessionsCount">0</span><span class="kpi-label">Séances planifiées</span></div>
         </div>
         <div class="auth-card">
           <h2 class="display" style="font-size:1.7rem;margin-bottom:10px">Bilans d'entraînement</h2>
-          <p style="color:var(--text-2)">Lorsqu'un entraîneur clôture une séance sur le terrain avec l'application RunCrew, le bilan (chronos, cardio, présences) est archivé ici pour le club.</p>
+          <p style="color:var(--text-2)">Lorsqu'un entraîneur clôture une séance sur le terrain depuis son interface Coach RunCrew, le récapitulatif (chronos, cardio, présences par groupe) est archivé ici pour la structure.</p>
           <div class="empty-state" style="margin-top:18px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici dès que vos coachs lanceront une séance depuis l'application.</div>
         </div>
       </div>
 
-      <!-- Onglet 4 : fiche du club -->
+      <!-- Onglet 4 : fiche du club & formule -->
       <div id="tabSettings" class="tab-content">
-        <div class="auth-card" style="max-width:780px">
-          <div class="auth-header">
-            <h2>Coordonnées du club</h2>
-            <p>Ces informations apparaissent dans l'application pour vos licenciés.</p>
+        <div class="settings-grid">
+          <div class="auth-card">
+            <div class="auth-header">
+              <h2>Identité &amp; coordonnées</h2>
+              <p>Le nom, le logo et la couleur s'affichent dans l'application RunCrew pour vos entraîneurs et vos sportifs.</p>
+            </div>
+            <form id="clubSettingsForm" novalidate>
+              <div class="brand-setup-grid">
+                <div class="logo-upload-wrap">
+                  <div class="logo-preview" id="editLogoPreview" aria-hidden="true">C</div>
+                  <div class="logo-upload-actions">
+                    <label for="editLogoInput" style="font-size:0.88rem;font-weight:600;color:var(--text)">Logo / photo</label>
+                    <div class="logo-upload-btns">
+                      <button class="btn btn-outline btn-xs" type="button" data-action="triggerLogoUpload" data-arg="edit"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg> Changer le logo</button>
+                      <button class="btn btn-danger btn-xs" type="button" id="editLogoClearBtn" data-action="clearLogo" data-arg="edit" style="display:none">Retirer</button>
+                    </div>
+                    <input type="file" id="editLogoInput" class="file-input-hidden" accept="image/png,image/jpeg,image/webp">
+                  </div>
+                </div>
+                <div>
+                  <span style="display:block;font-size:0.88rem;font-weight:600;color:var(--text)">Couleur d'accent</span>
+                  <div class="color-swatches" id="editColorSwatches" role="group" aria-label="Couleur du club">
+                    <button type="button" class="color-swatch active" style="background:#FF5500" data-action="pickColor" data-arg="edit:#FF5500" aria-label="Orange RunCrew"></button>
+                    <button type="button" class="color-swatch" style="background:#00C2FF" data-action="pickColor" data-arg="edit:#00C2FF" aria-label="Bleu Athlé"></button>
+                    <button type="button" class="color-swatch" style="background:#22C55E" data-action="pickColor" data-arg="edit:#22C55E" aria-label="Vert Trail"></button>
+                    <button type="button" class="color-swatch" style="background:#EF4444" data-action="pickColor" data-arg="edit:#EF4444" aria-label="Rouge Piste"></button>
+                    <button type="button" class="color-swatch" style="background:#F59E0B" data-action="pickColor" data-arg="edit:#F59E0B" aria-label="Or Endurance"></button>
+                    <button type="button" class="color-swatch" style="background:#A855F7" data-action="pickColor" data-arg="edit:#A855F7" aria-label="Violet Ultra"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="editClubName">Nom officiel de la structure</label>
+                <input type="text" id="editClubName" required>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="editCity">Ville</label>
+                  <input type="text" id="editCity" required>
+                </div>
+                <div class="field">
+                  <label for="editPostalCode">Code postal</label>
+                  <input type="text" id="editPostalCode" required inputmode="numeric">
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="editContactName">Responsable</label>
+                  <input type="text" id="editContactName" required>
+                </div>
+                <div class="field">
+                  <label for="editPhone">Téléphone de contact</label>
+                  <input type="tel" id="editPhone" required>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary submit-btn" style="max-width:320px">Enregistrer les modifications</button>
+              <div id="editClubSuccess" class="ok-msg" role="status">Fiche mise à jour.</div>
+            </form>
           </div>
-          <form id="clubSettingsForm" novalidate>
-            <div class="field">
-              <label for="editClubName">Nom officiel de la structure</label>
-              <input type="text" id="editClubName" required>
+
+          <aside class="plan-status-card" aria-label="Formule et abonnement">
+            <h3>Votre formule</h3>
+            <p class="plan-status-meta" id="settingsPlanSubtitle">Choisissez ou ajustez votre palier à tout moment.</p>
+            <div class="plan-status-rows">
+              <div class="plan-status-row"><span>Offre active</span><strong id="settingsPlanName">Club 60</strong></div>
+              <div class="plan-status-row"><span>Capacité</span><strong id="settingsPlanCap">60 licenciés · coachs illimités</strong></div>
+              <div class="plan-status-row"><span>Tarif indicatif</span><strong id="settingsPlanPrice">59 € / mois</strong></div>
+              <div class="plan-status-row"><span>Statut</span><strong id="settingsPlanState">Espace préparé (phase lancement)</strong></div>
             </div>
-            <div class="form-grid-2">
+            <form id="changePlanForm">
               <div class="field">
-                <label for="editCity">Ville</label>
-                <input type="text" id="editCity" required>
+                <label for="editPlanSelect">Changer de palier</label>
+                <select id="editPlanSelect">
+                  <option value="coach_10">Coach 10 — 10 en direct (19,90 €/mois)</option>
+                  <option value="coach_25">Coach 25 — 25 en direct (34,90 €/mois)</option>
+                  <option value="club_60">Club 60 — 60 licenciés · coachs illimités (59 €/mois)</option>
+                  <option value="club_150">Club 150 — 150 licenciés · coachs illimités (89 €/mois)</option>
+                </select>
               </div>
               <div class="field">
-                <label for="editPostalCode">Code postal</label>
-                <input type="text" id="editPostalCode" required inputmode="numeric">
+                <label for="editBillingSelect">Périodicité</label>
+                <select id="editBillingSelect">
+                  <option value="monthly">Mensuelle</option>
+                  <option value="annual">Annuelle (2 mois offerts)</option>
+                </select>
               </div>
-            </div>
-            <div class="form-grid-2">
-              <div class="field">
-                <label for="editContactName">Responsable</label>
-                <input type="text" id="editContactName" required>
-              </div>
-              <div class="field">
-                <label for="editPhone">Téléphone de contact</label>
-                <input type="tel" id="editPhone" required>
-              </div>
-            </div>
-            <button type="submit" class="btn btn-primary submit-btn" style="max-width:320px">Enregistrer les modifications</button>
-            <div id="editClubSuccess" class="ok-msg" role="status">Coordonnées mises à jour.</div>
-          </form>
+              <button type="submit" class="btn btn-outline submit-btn">Mettre à jour la formule</button>
+            </form>
+            <p style="margin-top:14px;font-size:0.82rem;color:var(--muted)">Besoin d'une facture proforma club ou d'un règlement par virement ? <a class="link-btn" href="mailto:runcrew.app@gmail.com?subject=Facture%20Club%20RunCrew">Écrivez-nous</a>.</p>
+          </aside>
         </div>
       </div>
 
@@ -425,30 +719,64 @@
       <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalAddCoach" aria-label="Fermer">&times;</button>
     </div>
     <form id="addCoachForm">
-      <div class="field">
-        <label for="coachFirstname">Prénom <span class="req">*</span></label>
-        <input type="text" id="coachFirstname" required placeholder="Ex : Sophie">
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="coachFirstname">Prénom <span class="req">*</span></label>
+          <input type="text" id="coachFirstname" required placeholder="Ex : Sophie">
+        </div>
+        <div class="field">
+          <label for="coachLastname">Nom (optionnel)</label>
+          <input type="text" id="coachLastname" placeholder="Ex : Laurent">
+        </div>
       </div>
       <div class="field">
-        <label for="coachLastname">Nom (optionnel)</label>
-        <input type="text" id="coachLastname" placeholder="Ex : Laurent">
+        <label for="coachGroupName">Groupe assigné <span class="req">*</span></label>
+        <input type="text" id="coachGroupName" required placeholder="Ex : Groupe Trail, Groupe VMA, Débutants…">
       </div>
       <div class="field">
         <label for="coachSpecialty">Discipline / spécialité <span class="req">*</span></label>
         <select id="coachSpecialty" required>
           <option value="Piste / VMA &amp; fractionné">Piste / VMA &amp; fractionné</option>
-          <option value="Demi-fond &amp; fond">Demi-fond &amp; fond</option>
           <option value="Trail &amp; dénivelé">Trail &amp; dénivelé</option>
-          <option value="Récupération &amp; loisir">Récupération &amp; loisir</option>
+          <option value="Demi-fond &amp; fond">Demi-fond &amp; fond</option>
           <option value="Préparation marathon / semi">Préparation marathon / semi</option>
+          <option value="Récupération &amp; loisir">Récupération &amp; loisir</option>
           <option value="Entraîneur généraliste">Entraîneur généraliste</option>
         </select>
       </div>
       <div class="field">
-        <label for="coachPhone">Téléphone ou email (optionnel)</label>
-        <input type="text" id="coachPhone" placeholder="Pour lui transmettre les accès">
+        <label for="coachSessionCodeInput">Code séance perso de son groupe (optionnel)</label>
+        <input type="text" id="coachSessionCodeInput" class="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Généré auto si vide">
+        <small>L'entraîneur pourra le modifier à tout moment pour son groupe.</small>
       </div>
-      <button type="submit" class="btn btn-primary submit-btn">Ajouter au club</button>
+      <div class="field">
+        <label for="coachPhone">Téléphone ou email (optionnel)</label>
+        <input type="text" id="coachPhone" placeholder="Pour lui transmettre son code confidentiel">
+      </div>
+      <button type="submit" class="btn btn-primary submit-btn">Ajouter &amp; générer ses codes</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditCoachCode" role="dialog" aria-modal="true" aria-labelledby="modalEditCoachCodeTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalEditCoachCodeTitle">Modifier le code séance du groupe</h3>
+      <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalEditCoachCode" aria-label="Fermer">&times;</button>
+    </div>
+    <form id="editCoachCodeForm">
+      <input type="hidden" id="editCoachId">
+      <div class="field">
+        <label for="editCoachSessionCode">Nouveau code séance (4 à 12 caractères) <span class="req">*</span></label>
+        <input type="text" id="editCoachSessionCode" class="code" required maxlength="12" autocomplete="off" spellcheck="false">
+        <small>Les sportifs de ce groupe utiliseront ce nouveau code pour rejoindre la séance en direct.</small>
+      </div>
+      <div class="field">
+        <label for="editCoachGroupInput">Nom du groupe</label>
+        <input type="text" id="editCoachGroupInput" placeholder="Ex : Groupe Trail">
+      </div>
+      <button type="submit" class="btn btn-primary submit-btn">Enregistrer</button>
+      <div id="editCoachCodeError" class="error-msg" role="alert"></div>
     </form>
   </div>
 </div>
@@ -498,20 +826,22 @@
 <div class="modal-overlay" id="modalEditCode" role="dialog" aria-modal="true" aria-labelledby="modalEditCodeTitle">
   <div class="modal-box">
     <div class="modal-header">
-      <h3 id="modalEditCodeTitle">Personnaliser le code club</h3>
+      <h3 id="modalEditCodeTitle">Personnaliser le code d'invitation</h3>
       <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalEditCode" aria-label="Fermer">&times;</button>
     </div>
     <form id="editCodeForm">
       <div class="field">
         <label for="newCustomCode">Nouveau code (4 à 12 caractères, lettres et chiffres) <span class="req">*</span></label>
         <input type="text" id="newCustomCode" class="code" required maxlength="12" autocomplete="off" spellcheck="false">
-        <small>Exemples : ESTEREL, ACT2026, RUNFREJUS.</small>
+        <small>Exemples : ESTEREL, ACT2026, COACHMARC.</small>
       </div>
       <button type="submit" class="btn btn-primary submit-btn">Enregistrer le nouveau code</button>
       <div id="editCodeError" class="error-msg" role="alert"></div>
     </form>
   </div>
 </div>
+
+<div id="rcToast" class="rc-toast" role="status" aria-live="polite"></div>
 
 <footer class="site-footer">
   <div class="container">
@@ -534,9 +864,9 @@
         <h3>Ressources</h3>
         <ul>
           <li><a href="/club">Espace clubs &amp; coachs</a></li>
-          <li><a href="/club?action=login">Connexion club</a></li>
+          <li><a href="/club?action=login">Connexion club / coach</a></li>
           <li><a href="/compatibilite">Guide de compatibilité Android</a></li>
-          <li><a href="mailto:runcrew.app@gmail.com?subject=Demande%20beta%20RunCrew">Beta privée</a></li>
+          <li><a href="mailto:runcrew.app@gmail.com?subject=Demande%20Club%20RunCrew">Contact clubs</a></li>
           <li><a href="mailto:runcrew.app@gmail.com">Contact</a></li>
         </ul>
       </div>

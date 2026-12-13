@@ -1,5 +1,6 @@
-/* RunCrew — Espace Club (runcrew.fr/club)
+/* RunCrew — Espace Club & Coach (runcrew.fr/club)
    Dépend des SDK Firebase compat chargés dans <head> et de /js/site.js. Chargé en defer. */
+
 // ─── Configuration Firebase Web ───
 const firebaseConfig = {
   apiKey: "AIzaSyDBZN64PqkoFARkF0sFAsxcvhbVDEm8eaE",
@@ -14,30 +15,160 @@ if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-// État local du club connecté
+// ─── Catalogue des 4 formules équilibrées ───
+const PLANS = {
+  coach_10: {
+    id: 'coach_10',
+    kind: 'coach',
+    name: 'Coach 10',
+    monthlyLabel: '19,90 € / mois',
+    annualLabel: '199 € / an',
+    maxMembers: 10,
+    maxLiveRunners: 10,
+    maxCoaches: 1,
+    capacityBadge: 'Jusqu\'à 10 en direct',
+    capacitySummary: '10 sportifs en direct · 1 coach',
+    summaryDesc: '1 accès Coach confidentiel, code séance modifiable à volonté, 0 € pour vos 10 athlètes.'
+  },
+  coach_25: {
+    id: 'coach_25',
+    kind: 'coach',
+    name: 'Coach 25',
+    monthlyLabel: '34,90 € / mois',
+    annualLabel: '349 € / an',
+    maxMembers: 25,
+    maxLiveRunners: 25,
+    maxCoaches: 1,
+    capacityBadge: 'Jusqu\'à 25 en direct',
+    capacitySummary: '25 sportifs en direct · 1 coach',
+    summaryDesc: '1 accès Coach confidentiel, groupes A/B, code séance modifiable, suivi live Europe.'
+  },
+  club_60: {
+    id: 'club_60',
+    kind: 'club',
+    name: 'Club 60',
+    monthlyLabel: '59 € / mois',
+    annualLabel: '590 € / an',
+    maxMembers: 60,
+    maxLiveRunners: 60,
+    maxCoaches: null,
+    capacityBadge: 'Jusqu\'à 60 licenciés',
+    capacitySummary: '60 licenciés · coachs illimités',
+    summaryDesc: 'Entraîneurs illimités (codes perso), logo & couleurs du club, 0 € pour vos licenciés.'
+  },
+  club_150: {
+    id: 'club_150',
+    kind: 'club',
+    name: 'Club 150',
+    monthlyLabel: '89 € / mois',
+    annualLabel: '890 € / an',
+    maxMembers: 150,
+    maxLiveRunners: 150,
+    maxCoaches: null,
+    capacityBadge: 'Jusqu\'à 150 licenciés',
+    capacitySummary: '150 licenciés · coachs illimités',
+    summaryDesc: 'Entraîneurs illimités (ex. 8+ coachs), séances en parallèle par groupe, facture club PDF.'
+  }
+};
+
+function getPlan(planId) {
+  return PLANS[planId] || PLANS.club_60;
+}
+
+// ─── État local ───
 let currentClub = null;
 let currentClubId = null;
 let coachesList = [];
 let sessionsList = [];
+let billingCycle = 'monthly';
+let structureMode = 'club';
+let regLogoDataUrl = '';
+let regAccentColor = '#FF5500';
+let editLogoDataUrl = '';
+let editAccentColor = '#FF5500';
+let toastTimer = null;
 
 // ─── Utilitaires ───
 const $ = (id) => document.getElementById(id);
-// Échappe tout contenu issu de la base avant insertion en HTML (anti-XSS)
+
 function esc(v) {
-  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 }
+
+function showToast(msg, isError) {
+  const el = $('rcToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('err', !!isError);
+  el.classList.add('visible');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 3600);
+}
+
+function copyText(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(successMsg || 'Copié dans le presse-papiers.'))
+      .catch(() => fallbackCopy(text, successMsg));
+  } else {
+    fallbackCopy(text, successMsg);
+  }
+}
+
+function fallbackCopy(text, successMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast(successMsg || 'Copié dans le presse-papiers.');
+  } catch (_) {
+    showToast('Copie manuelle requise.', true);
+  } finally {
+    document.body.removeChild(ta);
+  }
+}
+
+function randomToken(len) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(len);
+  if (window.crypto && window.crypto.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  let out = '';
+  for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
+function generateCoachActivationCode() {
+  return `RC-${randomToken(4)}-${randomToken(4)}`;
+}
+
+function generateCoachSessionCode(nameSeed) {
+  const clean = String(nameSeed || 'COACH').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4).padEnd(3, 'C');
+  return `${clean}${randomToken(4)}`;
+}
+
 function showError(box, msg, info) {
   box.textContent = msg;
   box.classList.toggle('info', !!info);
   box.style.display = 'block';
 }
 function hideError(box) { box.style.display = 'none'; box.classList.remove('info'); }
+
 function authMessage(err) {
   const map = {
     'auth/wrong-password': "Mot de passe incorrect.",
     'auth/invalid-credential': "Email ou mot de passe incorrect.",
     'auth/invalid-login-credentials': "Email ou mot de passe incorrect.",
-    'auth/user-not-found': "Aucun club enregistré avec cet email.",
+    'auth/user-not-found': "Aucun espace enregistré avec cet email.",
     'auth/invalid-email': "Format d'email invalide.",
     'auth/weak-password': "Le mot de passe doit comporter au moins 8 caractères.",
     'auth/too-many-requests': "Trop de tentatives. Réessayez dans quelques minutes.",
@@ -47,6 +178,212 @@ function authMessage(err) {
   return map[err && err.code] || (err && err.message) || "Une erreur est survenue.";
 }
 
+// ─── Compression logo en carré 192×192 (stocké dans Firestore sans Storage) ───
+function resizeImageToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Format image non reconnu (PNG, JPG ou WebP attendu).'));
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      reject(new Error('Image trop lourde (6 Mo maximum).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Impossible de lire le fichier image.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Image invalide ou corrompue.'));
+      img.onload = () => {
+        const size = 192;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.fillStyle = '#090E17';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderAvatarEl(el, logoUrl, fallbackText, accentColor) {
+  if (!el) return;
+  el.style.background = accentColor || '#FF5500';
+  if (logoUrl) {
+    el.innerHTML = `<img src="${esc(logoUrl)}" alt="Logo">`;
+  } else {
+    el.textContent = (fallbackText || 'R').trim().charAt(0).toUpperCase() || 'R';
+  }
+}
+
+function triggerLogoUpload(scope) {
+  const input = $(scope === 'edit' ? 'editLogoInput' : 'regLogoInput');
+  if (input) input.click();
+}
+
+function clearLogo(scope) {
+  if (scope === 'edit') {
+    editLogoDataUrl = '';
+    $('editLogoInput').value = '';
+    $('editLogoClearBtn').style.display = 'none';
+    renderAvatarEl($('editLogoPreview'), '', $('editClubName').value || 'C', editAccentColor);
+  } else {
+    regLogoDataUrl = '';
+    $('regLogoInput').value = '';
+    $('regLogoClearBtn').style.display = 'none';
+    renderAvatarEl($('regLogoPreview'), '', $('regClubName').value || 'R', regAccentColor);
+  }
+}
+
+function pickColor(arg) {
+  const [scope, hex] = String(arg || '').split(':');
+  if (!hex) return;
+  const container = $(scope === 'edit' ? 'editColorSwatches' : 'regColorSwatches');
+  if (container) {
+    container.querySelectorAll('.color-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.arg === arg);
+    });
+  }
+  if (scope === 'edit') {
+    editAccentColor = hex;
+    renderAvatarEl($('editLogoPreview'), editLogoDataUrl, $('editClubName').value || 'C', editAccentColor);
+  } else {
+    regAccentColor = hex;
+    renderAvatarEl($('regLogoPreview'), regLogoDataUrl, $('regClubName').value || 'R', regAccentColor);
+  }
+}
+
+$('regLogoInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    regLogoDataUrl = await resizeImageToDataUrl(file);
+    renderAvatarEl($('regLogoPreview'), regLogoDataUrl, $('regClubName').value, regAccentColor);
+    $('regLogoClearBtn').style.display = 'inline-flex';
+    showToast('Logo importé.');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+$('editLogoInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    editLogoDataUrl = await resizeImageToDataUrl(file);
+    renderAvatarEl($('editLogoPreview'), editLogoDataUrl, $('editClubName').value, editAccentColor);
+    $('editLogoClearBtn').style.display = 'inline-flex';
+    showToast('Logo prêt — cliquez sur « Enregistrer les modifications ».');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+$('regClubName').addEventListener('input', () => {
+  if (!regLogoDataUrl) {
+    renderAvatarEl($('regLogoPreview'), '', $('regClubName').value || 'R', regAccentColor);
+  }
+});
+
+// ─── Grille tarifaire & sélection de formule ───
+function setBillingCycle(cycle) {
+  billingCycle = cycle === 'annual' ? 'annual' : 'monthly';
+  $('billMonthlyBtn').classList.toggle('active', billingCycle === 'monthly');
+  $('billAnnualBtn').classList.toggle('active', billingCycle === 'annual');
+  document.querySelectorAll('[data-price-monthly]').forEach((el) => {
+    el.textContent = billingCycle === 'annual' ? el.dataset.priceAnnual : el.dataset.priceMonthly;
+  });
+  document.querySelectorAll('[data-unit-monthly]').forEach((el) => {
+    el.textContent = billingCycle === 'annual' ? el.dataset.unitAnnual : el.dataset.unitMonthly;
+  });
+  document.querySelectorAll('[data-sub-monthly]').forEach((el) => {
+    el.textContent = billingCycle === 'annual' ? el.dataset.subAnnual : el.dataset.subMonthly;
+  });
+  if ($('regBillingCycle')) {
+    $('regBillingCycle').value = billingCycle;
+    updateRegPlanSummary();
+  }
+}
+
+function setStructureMode(mode) {
+  structureMode = mode === 'coach' ? 'coach' : 'club';
+  $('modeClubBtn').classList.toggle('active', structureMode === 'club');
+  $('modeCoachBtn').classList.toggle('active', structureMode === 'coach');
+
+  const isCoach = structureMode === 'coach';
+  $('regClubNameLabel').innerHTML = isCoach
+    ? 'Nom de votre activité / coaching sportif <span class="req">*</span>'
+    : 'Nom officiel du club ou de l\'association <span class="req">*</span>';
+  $('regClubName').placeholder = isCoach
+    ? 'Ex : Coaching Marc Running, Coach Trail 83…'
+    : 'Ex : Athlétic Club Estérel, Team Trail 83…';
+  $('regMemberCountLabel').innerHTML = isCoach
+    ? 'Nombre d\'athlètes suivis estimé <span class="req">*</span>'
+    : 'Nombre de licenciés / athlètes estimé <span class="req">*</span>';
+
+  if (isCoach) {
+    $('regClubType').value = 'coach_pro';
+    $('regContactRole').value = 'coach_solo';
+    if ($('regPlanSelect').value.startsWith('club_')) $('regPlanSelect').value = 'coach_10';
+    $('regMemberCount').value = '1-10';
+    $('regFirstCoachTitle').style.display = 'none';
+    $('regFirstCoachRow').style.display = 'none';
+  } else {
+    if ($('regClubType').value === 'coach_pro') $('regClubType').value = 'athle';
+    if ($('regContactRole').value === 'coach_solo') $('regContactRole').value = 'president';
+    if ($('regPlanSelect').value.startsWith('coach_')) $('regPlanSelect').value = 'club_60';
+    $('regFirstCoachTitle').style.display = 'flex';
+    $('regFirstCoachRow').style.display = 'grid';
+  }
+  updateRegPlanSummary();
+}
+
+function selectPlan(planId) {
+  const plan = getPlan(planId);
+  setStructureMode(plan.kind);
+  $('regPlanSelect').value = plan.id;
+  $('regBillingCycle').value = billingCycle;
+  if (plan.id === 'coach_10') $('regMemberCount').value = '1-10';
+  else if (plan.id === 'coach_25') $('regMemberCount').value = '10-25';
+  else if (plan.id === 'club_60') $('regMemberCount').value = '25-60';
+  else if (plan.id === 'club_150') $('regMemberCount').value = '60-150';
+
+  document.querySelectorAll('[data-plan-card]').forEach((c) => {
+    c.classList.toggle('selected', c.dataset.planCard === plan.id);
+  });
+  updateRegPlanSummary();
+  goToAuth('register');
+}
+
+function updateRegPlanSummary() {
+  const plan = getPlan($('regPlanSelect').value);
+  const cycle = $('regBillingCycle').value === 'annual' ? 'annual' : 'monthly';
+  $('regSummaryTitle').textContent = `${plan.name} · ${plan.capacityBadge}`;
+  $('regSummaryDesc').textContent = plan.summaryDesc;
+  $('regSummaryPrice').textContent = cycle === 'annual' ? plan.annualLabel : plan.monthlyLabel;
+}
+
+$('regPlanSelect').addEventListener('change', () => {
+  const plan = getPlan($('regPlanSelect').value);
+  if (plan.kind !== structureMode) {
+    structureMode = plan.kind;
+    $('modeClubBtn').classList.toggle('active', structureMode === 'club');
+    $('modeCoachBtn').classList.toggle('active', structureMode === 'coach');
+    $('regFirstCoachTitle').style.display = structureMode === 'coach' ? 'none' : 'flex';
+    $('regFirstCoachRow').style.display = structureMode === 'coach' ? 'none' : 'grid';
+  }
+  updateRegPlanSummary();
+});
+$('regBillingCycle').addEventListener('change', updateRegPlanSummary);
+
 // ─── Onglets inscription / connexion ───
 function showAuthTab(type) {
   const login = type === 'login';
@@ -55,10 +392,14 @@ function showAuthTab(type) {
   $('tabBtnRegister').classList.toggle('active', !login);
   $('tabBtnLogin').classList.toggle('active', login);
 }
+
 function goToAuth(type) {
   showAuthTab(type);
   $('acces').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  setTimeout(() => { const f = $(type === 'login' ? 'loginEmail' : 'regClubName'); if (f) f.focus({ preventScroll: true }); }, 500);
+  setTimeout(() => {
+    const f = $(type === 'login' ? 'loginEmail' : 'regClubName');
+    if (f) f.focus({ preventScroll: true });
+  }, 450);
 }
 
 // ─── Écouteur d'authentification ───
@@ -94,6 +435,14 @@ async function loadClubData(uid) {
     }
 
     if (currentClub) {
+      // Garantit qu'un code confidentiel d'activation Coach existe même sur les comptes pilotes existants
+      if (!currentClub.adminCoachCode) {
+        const newSecret = generateCoachActivationCode();
+        currentClub.adminCoachCode = newSecret;
+        try {
+          await db.collection('clubs').doc(currentClubId).update({ adminCoachCode: newSecret });
+        } catch (_) {}
+      }
       renderDashboard();
       await fetchCoaches();
       await fetchSessions();
@@ -108,42 +457,119 @@ async function loadClubData(uid) {
   }
 }
 
-// ─── Rendu du tableau de bord ───
+// ─── Rendu du tableau de bord V2 ───
 function renderDashboard() {
   $('visitorView').style.display = 'none';
   $('dashboardView').style.display = 'block';
   $('navVisitorLinks').style.display = 'none';
   $('navUserLinks').style.display = 'flex';
 
-  const name = currentClub.clubName || 'Votre club';
+  const plan = getPlan(currentClub.planId || (currentClub.clubType === 'coach_pro' ? 'coach_10' : 'club_60'));
+  const cycle = currentClub.billingCycle === 'annual' ? 'annual' : 'monthly';
+  const accent = currentClub.accentColor || '#FF5500';
+  const logo = currentClub.logoDataUrl || '';
+  const name = currentClub.clubName || 'Votre espace';
+  const isSoloCoach = plan.kind === 'coach';
+
+  document.documentElement.style.setProperty('--club-accent', accent);
+
   $('navClubName').textContent = name;
   $('dashClubNameTitle').textContent = name;
-  $('dashAvatar').textContent = name.trim().charAt(0).toUpperCase() || 'C';
+  renderAvatarEl($('dashAvatar'), logo, name, accent);
+
+  $('dashPlanBadge').textContent = `${plan.name} · ${cycle === 'annual' ? 'Annuel' : 'Mensuel'}`;
+  $('dashCapacityBadge').textContent = plan.capacityBadge;
   $('dashCityMeta').textContent = currentClub.city || 'France';
   $('dashContactMeta').textContent = currentClub.contactName ? `Responsable : ${currentClub.contactName}` : (currentClub.email || '');
   $('dashClubCodeText').textContent = currentClub.clubCode || 'CODE';
+  $('dashAdminCoachCode').textContent = currentClub.adminCoachCode || 'RC-XXXX-XXXX';
+
+  // Adaptation Coach Solo vs Club Multi-Entraîneurs
+  $('dashMemberCodeTitle').textContent = isSoloCoach
+    ? 'Votre code séance athlètes (modifiable)'
+    : 'Code officiel d\'invitation licenciés';
+  $('dashMemberCodeDesc').innerHTML = isSoloCoach
+    ? `Partagez ce code aux <strong>${plan.maxLiveRunners} sportifs</strong> de votre séance en direct : vous pouvez le changer quand vous voulez.`
+    : 'Donnez ce code à vos coureurs : ils rejoignent votre club <strong>gratuitement</strong> dans l\'app RunCrew.';
+
+  $('tabCoachesTitle').textContent = isSoloCoach ? 'Mon profil Coach & code séance' : 'Équipe des entraîneurs & groupes';
+  $('tabCoachesSubtitle').textContent = isSoloCoach
+    ? `Formule ${plan.name} : 1 coach inclus, jusqu'à ${plan.maxLiveRunners} sportifs simultanés en direct.`
+    : 'Entraîneurs illimités : chacun dispose de son code confidentiel d\'activation Coach et de son propre code séance modifiable pour son groupe.';
+
+  $('statCapacityMax').textContent = String(plan.maxMembers);
+  $('statCapacityLabel').textContent = isSoloCoach ? 'Max en direct' : 'Capacité licenciés';
   $('statMembersCount').textContent = currentClub.memberCount || '–';
+
+  // Fiche & Formule
+  editLogoDataUrl = logo;
+  editAccentColor = accent;
+  renderAvatarEl($('editLogoPreview'), editLogoDataUrl, name, editAccentColor);
+  $('editLogoClearBtn').style.display = editLogoDataUrl ? 'inline-flex' : 'none';
+  $('editColorSwatches').querySelectorAll('.color-swatch').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.arg === `edit:${accent}`);
+  });
 
   $('editClubName').value = currentClub.clubName || '';
   $('editCity').value = currentClub.city || '';
   $('editPostalCode').value = currentClub.postalCode || '';
   $('editContactName').value = currentClub.contactName || '';
   $('editPhone').value = currentClub.phone || '';
+
+  $('settingsPlanName').textContent = plan.name;
+  $('settingsPlanCap').textContent = plan.capacitySummary;
+  $('settingsPlanPrice').textContent = cycle === 'annual' ? plan.annualLabel : plan.monthlyLabel;
+  $('settingsPlanState').textContent = currentClub.subscriptionStatus === 'active'
+    ? 'Abonnement actif'
+    : 'Espace configuré (facturation directe / pilote)';
+  $('editPlanSelect').value = plan.id;
+  $('editBillingSelect').value = cycle;
 }
 
-// ─── Entraîneurs ───
+// ─── Entraîneurs & Codes individuels ───
 async function fetchCoaches() {
   if (!currentClubId) return;
   try {
     const coachesSnap = await db.collection('clubs').doc(currentClubId).collection('coaches').get();
     coachesList = [];
-    coachesSnap.forEach(doc => coachesList.push({ id: doc.id, ...doc.data() }));
+    const patches = [];
+    coachesSnap.forEach((doc) => {
+      const c = { id: doc.id, ...doc.data() };
+      const update = {};
+      if (!c.activationCode) {
+        c.activationCode = generateCoachActivationCode();
+        update.activationCode = c.activationCode;
+      }
+      if (!c.sessionCode) {
+        c.sessionCode = generateCoachSessionCode(c.firstname || currentClub.clubCode);
+        update.sessionCode = c.sessionCode;
+      }
+      if (!c.groupName) {
+        c.groupName = c.specialty || 'Groupe principal';
+      }
+      if (Object.keys(update).length > 0) {
+        patches.push(db.collection('clubs').doc(currentClubId).collection('coaches').doc(doc.id).update(update).catch(() => {}));
+      }
+      coachesList.push(c);
+    });
+    if (patches.length > 0) await Promise.all(patches);
 
-    // Premier coach saisi à l'inscription mais pas encore créé en sous-document
-    if (coachesList.length === 0 && currentClub.coachesRaw) {
-      const rawCoach = currentClub.coachesRaw;
-      const data = { firstname: rawCoach, lastname: '', specialty: 'Entraîneur référent', phone: currentClub.phone || '' };
-      const ref = await db.collection('clubs').doc(currentClubId).collection('coaches').add({ ...data, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    // Crée automatiquement le premier coach si saisi à l'inscription ou si Coach Solo
+    if (coachesList.length === 0 && (currentClub.coachesRaw || currentClub.planId === 'coach_10' || currentClub.planId === 'coach_25')) {
+      const firstName = currentClub.coachesRaw || currentClub.contactName || 'Coach principal';
+      const data = {
+        firstname: firstName,
+        lastname: '',
+        groupName: currentClub.firstCoachGroup || 'Groupe principal',
+        specialty: 'Entraîneur référent',
+        phone: currentClub.phone || '',
+        activationCode: currentClub.adminCoachCode || generateCoachActivationCode(),
+        sessionCode: currentClub.clubCode || generateCoachSessionCode(firstName)
+      };
+      const ref = await db.collection('clubs').doc(currentClubId).collection('coaches').add({
+        ...data,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
       coachesList.push({ id: ref.id, ...data });
     }
     renderCoachesList();
@@ -169,10 +595,10 @@ function renderCoachesList() {
     return;
   }
 
-  coachesList.forEach(c => {
+  coachesList.forEach((c) => {
     const opt = document.createElement('option');
     opt.value = c.firstname;
-    opt.textContent = `${c.firstname} (${c.specialty || 'Entraîneur'})`;
+    opt.textContent = `${c.firstname}${c.groupName ? ' · ' + c.groupName : ''}`;
     selectEl.appendChild(opt);
 
     const card = document.createElement('div');
@@ -184,20 +610,124 @@ function renderCoachesList() {
           <div>
             <div class="coach-name">${esc(c.firstname)} ${esc(c.lastname || '')}</div>
             <div class="coach-role">${esc(c.specialty || 'Entraîneur')}</div>
+            <span class="coach-group-pill">${esc(c.groupName || 'Groupe principal')}</span>
           </div>
         </div>
-        <div class="coach-details">
+
+        <div class="coach-codes-box" style="margin-top:14px">
+          <div class="coach-code-row">
+            <div>
+              <span class="coach-code-label">Code confidentiel Coach</span>
+              <span class="coach-code-val secret">${esc(c.activationCode || '—')}</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-xs" type="button" data-copy-secret="${esc(c.id)}" title="Copier le code confidentiel">Copier</button>
+              <button class="btn btn-outline btn-xs" type="button" data-regen-secret="${esc(c.id)}" title="Régénérer le code confidentiel">↻</button>
+            </div>
+          </div>
+          <div class="coach-code-row" style="padding-top:8px;border-top:1px solid var(--border)">
+            <div>
+              <span class="coach-code-label">Code séance du groupe</span>
+              <span class="coach-code-val">${esc(c.sessionCode || '—')}</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-xs" type="button" data-edit-session="${esc(c.id)}">Modifier</button>
+              <button class="btn btn-outline btn-xs" type="button" data-copy-session="${esc(c.id)}">Inviter</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="coach-details" style="margin-top:10px">
           <span>${esc(c.phone || 'Contact non renseigné')}</span>
-          <span class="on">Cockpit terrain activé</span>
+          <span class="on">Accès Coach actif</span>
         </div>
       </div>
+
       <div class="coach-actions">
-        <button class="btn btn-danger btn-xs" type="button" data-coach="${esc(c.id)}">Retirer du club</button>
+        <button class="btn btn-outline btn-xs" type="button" data-invite-coach="${esc(c.id)}">Copier l'accès Coach</button>
+        <button class="btn btn-danger btn-xs" type="button" data-delete-coach="${esc(c.id)}">Retirer</button>
       </div>`;
-    card.querySelector('[data-coach]').addEventListener('click', () => deleteCoach(c.id));
+
+    card.querySelector('[data-copy-secret]').addEventListener('click', () => {
+      copyText(c.activationCode, `Code confidentiel de ${c.firstname} copié.`);
+    });
+    card.querySelector('[data-regen-secret]').addEventListener('click', () => regenerateCoachSecret(c.id));
+    card.querySelector('[data-edit-session]').addEventListener('click', () => openEditCoachCodeModal(c.id));
+    card.querySelector('[data-copy-session]').addEventListener('click', () => copyGroupSessionInvite(c));
+    card.querySelector('[data-invite-coach]').addEventListener('click', () => copyCoachOnboardingInvite(c));
+    card.querySelector('[data-delete-coach]').addEventListener('click', () => deleteCoach(c.id));
     grid.appendChild(card);
   });
 }
+
+function copyCoachOnboardingInvite(coach) {
+  const clubName = currentClub.clubName || 'notre club';
+  const msg = `Bonjour ${coach.firstname},\n\nVoici tes accès Entraîneur RunCrew pour ${clubName} (${coach.groupName || 'ton groupe'}) :\n\n• Code confidentiel d'activation Coach : ${coach.activationCode}\n• Ton code séance perso à donner à ton groupe : ${coach.sessionCode}\n\nNe partage jamais ton code confidentiel aux sportifs. Bon entraînement !`;
+  copyText(msg, `Message d'accès copié pour ${coach.firstname}.`);
+}
+
+function copyGroupSessionInvite(coach) {
+  const clubName = currentClub.clubName || 'notre club';
+  const msg = `Rejoins la séance en direct de ${coach.firstname} (${coach.groupName || 'groupe'}) avec ${clubName} sur RunCrew !\n\n• Télécharge RunCrew (Android)\n• Saisis le code séance : ${coach.sessionCode}\n• 100 % gratuit pour tous les sportifs du groupe.`;
+  copyText(msg, `Invitation groupe « ${coach.groupName} » copiée.`);
+}
+
+async function regenerateCoachSecret(coachId) {
+  if (!confirm("Régénérer le code confidentiel de cet entraîneur ? L'ancien code ne fonctionnera plus.")) return;
+  const newCode = generateCoachActivationCode();
+  try {
+    await db.collection('clubs').doc(currentClubId).collection('coaches').doc(coachId).update({
+      activationCode: newCode,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    const target = coachesList.find((c) => c.id === coachId);
+    if (target) target.activationCode = newCode;
+    renderCoachesList();
+    showToast('Nouveau code confidentiel généré.');
+  } catch (err) {
+    showToast("Erreur : " + err.message, true);
+  }
+}
+
+function openEditCoachCodeModal(coachId) {
+  const coach = coachesList.find((c) => c.id === coachId);
+  if (!coach) return;
+  $('editCoachId').value = coach.id;
+  $('editCoachSessionCode').value = coach.sessionCode || '';
+  $('editCoachGroupInput').value = coach.groupName || '';
+  hideError($('editCoachCodeError'));
+  openModal('modalEditCoachCode');
+}
+
+$('editCoachCodeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const coachId = $('editCoachId').value;
+  const errBox = $('editCoachCodeError');
+  const newCode = $('editCoachSessionCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const newGroup = $('editCoachGroupInput').value.trim();
+  if (newCode.length < 4) {
+    showError(errBox, "Le code séance doit comporter au moins 4 lettres ou chiffres.");
+    return;
+  }
+  try {
+    const payload = {
+      sessionCode: newCode,
+      groupName: newGroup || 'Groupe principal',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    await db.collection('clubs').doc(currentClubId).collection('coaches').doc(coachId).update(payload);
+    const target = coachesList.find((c) => c.id === coachId);
+    if (target) {
+      target.sessionCode = newCode;
+      target.groupName = payload.groupName;
+    }
+    renderCoachesList();
+    closeModal('modalEditCoachCode');
+    showToast(`Code séance mis à jour : ${newCode}`);
+  } catch (err) {
+    showError(errBox, "Erreur lors de la mise à jour : " + err.message);
+  }
+});
 
 // ─── Séances ───
 async function fetchSessions() {
@@ -205,7 +735,7 @@ async function fetchSessions() {
   try {
     const snap = await db.collection('clubs').doc(currentClubId).collection('sessions').get();
     sessionsList = [];
-    snap.forEach(doc => sessionsList.push({ id: doc.id, ...doc.data() }));
+    snap.forEach((doc) => sessionsList.push({ id: doc.id, ...doc.data() }));
     sessionsList.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     renderSessionsList();
   } catch (err) {
@@ -222,13 +752,13 @@ function renderSessionsList() {
   if (sessionsList.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        Aucune séance planifiée. Programmez la première : vos licenciés la verront dans l'application.<br>
+        Aucune séance planifiée. Programmez la première : vos sportifs la verront dans l'application.<br>
         <button class="btn btn-primary btn-sm" type="button" data-action="openAddSessionModal">Programmer une séance</button>
       </div>`;
     return;
   }
 
-  sessionsList.forEach(s => {
+  sessionsList.forEach((s) => {
     const item = document.createElement('div');
     item.className = 'session-item';
     item.innerHTML = `
@@ -249,34 +779,60 @@ function renderSessionsList() {
 }
 
 // ─── Ajout d'un entraîneur ───
+function openAddCoachModal() {
+  const plan = getPlan(currentClub?.planId);
+  if (plan.maxCoaches && coachesList.length >= plan.maxCoaches) {
+    showToast(`Votre formule ${plan.name} inclut ${plan.maxCoaches} coach. Passez à Club 60 ou Club 150 dans « Fiche & Formule » pour ajouter des entraîneurs illimités.`, true);
+    return;
+  }
+  openModal('modalAddCoach');
+}
+
 $('addCoachForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fn = $('coachFirstname').value.trim();
   const ln = $('coachLastname').value.trim();
+  const groupName = $('coachGroupName').value.trim() || 'Groupe principal';
   const spec = $('coachSpecialty').value;
+  const rawSessionCode = $('coachSessionCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const ph = $('coachPhone').value.trim();
+
+  const activationCode = generateCoachActivationCode();
+  const sessionCode = rawSessionCode.length >= 4 ? rawSessionCode : generateCoachSessionCode(fn);
+
   try {
+    const data = {
+      firstname: fn,
+      lastname: ln,
+      groupName,
+      specialty: spec,
+      phone: ph,
+      activationCode,
+      sessionCode
+    };
     const ref = await db.collection('clubs').doc(currentClubId).collection('coaches').add({
-      firstname: fn, lastname: ln, specialty: spec, phone: ph,
+      ...data,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
-    coachesList.push({ id: ref.id, firstname: fn, lastname: ln, specialty: spec, phone: ph });
+    coachesList.push({ id: ref.id, ...data });
     renderCoachesList();
     closeModal('modalAddCoach');
     $('addCoachForm').reset();
+    showToast(`${fn} ajouté(e) avec son code confidentiel ${activationCode}.`);
   } catch (err) {
-    alert("Erreur lors de l'ajout : " + err.message);
+    showToast("Erreur lors de l'ajout : " + err.message, true);
   }
 });
 
 async function deleteCoach(coachId) {
-  if (!confirm("Retirer cet entraîneur de votre club ?")) return;
+  if (!confirm("Retirer cet entraîneur ? Son code confidentiel d'accès Coach sera immédiatement révoqué.")) return;
   try {
     await db.collection('clubs').doc(currentClubId).collection('coaches').doc(coachId).delete();
-    coachesList = coachesList.filter(c => c.id !== coachId);
+    coachesList = coachesList.filter((c) => c.id !== coachId);
     renderCoachesList();
+    showToast('Entraîneur retiré et accès révoqué.');
   } catch (err) {
-    alert("Erreur lors de la suppression : " + err.message);
+    showToast("Erreur lors de la suppression : " + err.message, true);
   }
 }
 
@@ -297,8 +853,9 @@ $('addSessionForm').addEventListener('submit', async (e) => {
     renderSessionsList();
     closeModal('modalAddSession');
     $('addSessionForm').reset();
+    showToast('Séance ajoutée au calendrier.');
   } catch (err) {
-    alert("Erreur lors de la programmation : " + err.message);
+    showToast("Erreur lors de la programmation : " + err.message, true);
   }
 });
 
@@ -306,14 +863,15 @@ async function deleteSession(sessionId) {
   if (!confirm("Supprimer cette séance du calendrier ?")) return;
   try {
     await db.collection('clubs').doc(currentClubId).collection('sessions').doc(sessionId).delete();
-    sessionsList = sessionsList.filter(s => s.id !== sessionId);
+    sessionsList = sessionsList.filter((s) => s.id !== sessionId);
     renderSessionsList();
+    showToast('Séance supprimée.');
   } catch (err) {
-    alert("Erreur lors de la suppression : " + err.message);
+    showToast("Erreur lors de la suppression : " + err.message, true);
   }
 }
 
-// ─── Code club ───
+// ─── Codes Club & Admin Coach ───
 function openEditCodeModal() {
   if (!currentClub) return;
   $('newCustomCode').value = currentClub.clubCode || '';
@@ -325,15 +883,24 @@ $('editCodeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errBox = $('editCodeError');
   const newCode = $('newCustomCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (newCode.length < 4) { showError(errBox, "Le code doit comporter au moins 4 lettres ou chiffres."); return; }
+  if (newCode.length < 4) {
+    showError(errBox, "Le code doit comporter au moins 4 lettres ou chiffres.");
+    return;
+  }
   try {
-    // Unicité : un autre club ne doit pas déjà utiliser ce code
     const dup = await db.collection('clubs').where('clubCode', '==', newCode).limit(1).get();
-    if (!dup.empty && dup.docs[0].id !== currentClubId) { showError(errBox, "Ce code est déjà utilisé par un autre club. Choisissez-en un autre."); return; }
-    await db.collection('clubs').doc(currentClubId).update({ clubCode: newCode, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    if (!dup.empty && dup.docs[0].id !== currentClubId) {
+      showError(errBox, "Ce code est déjà utilisé par une autre structure. Choisissez-en un autre.");
+      return;
+    }
+    await db.collection('clubs').doc(currentClubId).update({
+      clubCode: newCode,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
     currentClub.clubCode = newCode;
     $('dashClubCodeText').textContent = newCode;
     closeModal('modalEditCode');
+    showToast(`Code d'invitation mis à jour : ${newCode}`);
   } catch (err) {
     showError(errBox, "Erreur lors de la mise à jour : " + err.message);
   }
@@ -341,17 +908,33 @@ $('editCodeForm').addEventListener('submit', async (e) => {
 
 function copyClubInviteText() {
   const code = currentClub.clubCode || 'CODE';
-  const name = currentClub.clubName || 'notre club';
-  const msg = `Rejoins les entraînements de ${name} sur l'application RunCrew !\n\n1. Télécharge RunCrew sur Google Play (Android)\n2. Ouvre l'onglet « Club » et entre notre code : ${code}\n3. C'est 100 % gratuit pour tous les licenciés.\n\nÀ très vite sur la piste !`;
-  const done = () => alert("Message d'invitation copié. Vous pouvez le coller dans votre groupe WhatsApp ou un email.");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(msg).then(done).catch(() => prompt("Copiez votre message d'invitation :", msg));
-  } else {
-    prompt("Copiez votre message d'invitation :", msg);
+  const name = currentClub.clubName || 'notre structure';
+  const msg = `Rejoins les entraînements de ${name} sur l'application RunCrew !\n\n1. Télécharge RunCrew sur Google Play (Android)\n2. Entre notre code : ${code}\n3. C'est 100 % gratuit pour tous les membres.\n\nÀ très vite sur le terrain !`;
+  copyText(msg, "Message d'invitation copié ! Collez-le dans WhatsApp ou par email.");
+}
+
+function copyAdminCoachCode() {
+  if (!currentClub || !currentClub.adminCoachCode) return;
+  copyText(currentClub.adminCoachCode, 'Code confidentiel d\'activation Coach copié.');
+}
+
+async function regenerateAdminCoachCode() {
+  if (!confirm("Régénérer votre code confidentiel d'activation Coach ? L'ancien code ne sera plus valide.")) return;
+  const newSecret = generateCoachActivationCode();
+  try {
+    await db.collection('clubs').doc(currentClubId).update({
+      adminCoachCode: newSecret,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    currentClub.adminCoachCode = newSecret;
+    $('dashAdminCoachCode').textContent = newSecret;
+    showToast(`Nouveau code confidentiel : ${newSecret}`);
+  } catch (err) {
+    showToast("Erreur : " + err.message, true);
   }
 }
 
-// ─── Coordonnées du club ───
+// ─── Coordonnées, Logo, Couleur & Formule ───
 $('clubSettingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('editClubName').value.trim();
@@ -361,20 +944,65 @@ $('clubSettingsForm').addEventListener('submit', async (e) => {
   const phone = $('editPhone').value.trim();
   try {
     await db.collection('clubs').doc(currentClubId).update({
-      clubName: name, city, postalCode: postal, contactName: contact, phone,
+      clubName: name,
+      city,
+      postalCode: postal,
+      contactName: contact,
+      phone,
+      logoDataUrl: editLogoDataUrl,
+      accentColor: editAccentColor,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
-    Object.assign(currentClub, { clubName: name, city, postalCode: postal, contactName: contact, phone });
+    Object.assign(currentClub, {
+      clubName: name,
+      city,
+      postalCode: postal,
+      contactName: contact,
+      phone,
+      logoDataUrl: editLogoDataUrl,
+      accentColor: editAccentColor
+    });
     renderDashboard();
     const s = $('editClubSuccess');
     s.style.display = 'block';
     setTimeout(() => { s.style.display = 'none'; }, 3000);
+    showToast('Identité et coordonnées enregistrées.');
   } catch (err) {
-    alert("Erreur lors de la mise à jour : " + err.message);
+    showToast("Erreur lors de la mise à jour : " + err.message, true);
   }
 });
 
-// ─── Inscription ───
+$('changePlanForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const planId = $('editPlanSelect').value;
+  const cycle = $('editBillingSelect').value === 'annual' ? 'annual' : 'monthly';
+  const plan = getPlan(planId);
+  try {
+    await db.collection('clubs').doc(currentClubId).update({
+      planId: plan.id,
+      billingCycle: cycle,
+      maxMembers: plan.maxMembers,
+      maxLiveRunners: plan.maxLiveRunners,
+      maxCoaches: plan.maxCoaches,
+      structureKind: plan.kind,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    Object.assign(currentClub, {
+      planId: plan.id,
+      billingCycle: cycle,
+      maxMembers: plan.maxMembers,
+      maxLiveRunners: plan.maxLiveRunners,
+      maxCoaches: plan.maxCoaches,
+      structureKind: plan.kind
+    });
+    renderDashboard();
+    showToast(`Formule mise à jour : ${plan.name} (${cycle === 'annual' ? plan.annualLabel : plan.monthlyLabel}).`);
+  } catch (err) {
+    showToast("Erreur lors du changement de formule : " + err.message, true);
+  }
+});
+
+// ─── Inscription Club / Coach Indépendant ───
 $('clubRegisterForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target;
@@ -384,8 +1012,10 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
   hideError(errBox);
   const originalLabel = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "Création de votre espace club…";
+  btn.textContent = "Création de votre espace et génération des codes…";
 
+  const plan = getPlan($('regPlanSelect').value);
+  const cycle = $('regBillingCycle').value === 'annual' ? 'annual' : 'monthly';
   const clubName = $('regClubName').value.trim();
   const clubType = $('regClubType').value;
   const memberCount = $('regMemberCount').value;
@@ -396,10 +1026,10 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
   const email = $('regEmail').value.trim().toLowerCase();
   const phone = $('regPhone').value.trim();
   const password = $('regPassword').value;
-  const firstCoach = $('regFirstCoach').value.trim();
+  const firstCoach = structureMode === 'coach' ? contactName : $('regFirstCoach').value.trim();
+  const firstCoachGroup = structureMode === 'coach' ? 'Séance en direct' : ($('regFirstCoachGroup').value.trim() || 'Groupe principal');
 
   try {
-    // 1. Compte Firebase Auth (ou connexion si le compte existe déjà)
     let userUid = null;
     try {
       const cred = await auth.createUserWithEmailAndPassword(email, password);
@@ -408,7 +1038,6 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
       if (authErr.code !== 'auth/email-already-in-use') throw authErr;
       const logCred = await auth.signInWithEmailAndPassword(email, password);
       userUid = logCred.user.uid;
-      // Un espace club existe déjà pour ce compte : on l'ouvre au lieu d'en créer un doublon
       const existing = await db.collection('clubs').where('ownerUid', '==', userUid).limit(1).get();
       if (!existing.empty) {
         await loadClubData(userUid);
@@ -417,38 +1046,68 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
       }
     }
 
-    // 2. Code club généré (5 lettres du nom + 2 chiffres), vérifié unique
     const clean = clubName.replace(/[^a-zA-Z]/g, '').toUpperCase();
     let clubCode = '';
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       clubCode = clean.substring(0, 5).padEnd(5, 'C') + Math.floor(10 + Math.random() * 90);
       const dup = await db.collection('clubs').where('clubCode', '==', clubCode).limit(1).get();
       if (dup.empty) break;
     }
 
-    // 3. Document club
+    const adminCoachCode = generateCoachActivationCode();
+
     const clubData = {
-      clubName, clubCode, clubType, memberCount, city, postalCode,
-      contactName, contactRole, email, phone, coachesRaw: firstCoach,
-      ownerUid: userUid, isApproved: true, isActive: true, plan: 'pilot_free_2026',
+      clubName,
+      clubCode,
+      adminCoachCode,
+      clubType,
+      structureKind: plan.kind,
+      planId: plan.id,
+      billingCycle: cycle,
+      maxMembers: plan.maxMembers,
+      maxLiveRunners: plan.maxLiveRunners,
+      maxCoaches: plan.maxCoaches,
+      memberCount,
+      city,
+      postalCode,
+      contactName,
+      contactRole,
+      email,
+      phone,
+      coachesRaw: firstCoach,
+      firstCoachGroup,
+      logoDataUrl: regLogoDataUrl,
+      accentColor: regAccentColor,
+      ownerUid: userUid,
+      isApproved: true,
+      isActive: true,
+      subscriptionStatus: 'pending_billing',
+      plan: plan.id,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+
     const clubRef = await db.collection('clubs').add(clubData);
     currentClubId = clubRef.id;
     currentClub = clubData;
 
     if (firstCoach) {
       await db.collection('clubs').doc(clubRef.id).collection('coaches').add({
-        firstname: firstCoach, specialty: 'Entraîneur référent', phone,
+        firstname: firstCoach,
+        lastname: '',
+        groupName: firstCoachGroup,
+        specialty: plan.kind === 'coach' ? 'Coach sportif indépendant' : 'Entraîneur référent',
+        phone,
+        activationCode: adminCoachCode,
+        sessionCode: plan.kind === 'coach' ? clubCode : generateCoachSessionCode(firstCoach),
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
 
-    // 4. Tableau de bord
     renderDashboard();
     await fetchCoaches();
     await fetchSessions();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Espace créé ! Vos codes confidentiels sont prêts.');
   } catch (err) {
     console.error("Erreur inscription :", err);
     showError(errBox, authMessage(err));
@@ -475,7 +1134,7 @@ $('clubLoginForm').addEventListener('submit', async (e) => {
   try {
     const userCred = await auth.signInWithEmailAndPassword(email, password);
     const found = await loadClubData(userCred.user.uid);
-    if (!found) showError(errBox, "Ce compte n'est rattaché à aucun espace club. Utilisez l'onglet « Inscrire un nouveau club ».");
+    if (!found) showError(errBox, "Ce compte n'est rattaché à aucun espace club ou coach. Utilisez l'onglet d'inscription.");
   } catch (err) {
     console.error("Erreur connexion :", err);
     showError(errBox, authMessage(err));
@@ -489,7 +1148,11 @@ $('clubLoginForm').addEventListener('submit', async (e) => {
 async function sendPasswordReset() {
   const errBox = $('loginErrorBox');
   const email = $('loginEmail').value.trim().toLowerCase();
-  if (!email) { showError(errBox, "Saisissez d'abord l'email du club, puis cliquez sur « Mot de passe oublié »."); $('loginEmail').focus(); return; }
+  if (!email) {
+    showError(errBox, "Saisissez d'abord l'email du compte, puis cliquez sur « Mot de passe oublié ».");
+    $('loginEmail').focus();
+    return;
+  }
   try {
     await auth.sendPasswordResetEmail(email);
     showError(errBox, `Un email de réinitialisation a été envoyé à ${email}. Pensez à vérifier vos courriers indésirables.`, true);
@@ -498,10 +1161,14 @@ async function sendPasswordReset() {
   }
 }
 
-// ─── Paramètre ?action=login ───
+// ─── Paramètres URL (?action=login, ?plan=coach_10) ───
 window.addEventListener('DOMContentLoaded', () => {
+  updateRegPlanSummary();
   const params = new URLSearchParams(window.location.search);
-  if (params.get('action') === 'login') {
+  const planParam = params.get('plan');
+  if (planParam && PLANS[planParam]) {
+    selectPlan(planParam);
+  } else if (params.get('action') === 'login') {
     showAuthTab('login');
     setTimeout(() => $('acces').scrollIntoView({ block: 'start' }), 50);
   }
@@ -509,7 +1176,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ─── Déconnexion ───
 async function logoutClub() {
-  if (!confirm("Vous déconnecter de votre espace club ?")) return;
+  if (!confirm("Vous déconnecter de votre espace Club / Coach ?")) return;
   await auth.signOut();
   currentClub = null;
   currentClubId = null;
@@ -521,7 +1188,7 @@ function switchDashTab(tabName) {
   const map = { coaches: 'tabCoaches', sessions: 'tabSessions', stats: 'tabStats', settings: 'tabSettings' };
   const order = Object.keys(map);
   document.querySelectorAll('.dash-tab-btn').forEach((b, i) => b.classList.toggle('active', order[i] === tabName));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === map[tabName]));
+  document.querySelectorAll('.tab-content').forEach((c) => c.classList.toggle('active', c.id === map[tabName]));
 }
 
 // ─── Modales ───
@@ -530,28 +1197,44 @@ function openModal(id) {
   lastFocus = document.activeElement;
   const m = $(id);
   m.classList.add('active');
-  const first = m.querySelector('input, select, button:not(.btn-modal-close)');
+  const first = m.querySelector('input:not([type="hidden"]), select, button:not(.btn-modal-close)');
   if (first) setTimeout(() => first.focus(), 30);
 }
 function closeModal(id) {
   $(id).classList.remove('active');
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
-function openAddCoachModal() { openModal('modalAddCoach'); }
 function openAddSessionModal() { openModal('modalAddSession'); }
-document.querySelectorAll('.modal-overlay').forEach(o => {
+
+document.querySelectorAll('.modal-overlay').forEach((o) => {
   o.addEventListener('click', (e) => { if (e.target === o) closeModal(o.id); });
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach(o => closeModal(o.id));
+  if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach((o) => closeModal(o.id));
 });
 
-// ─── Actions déclaratives (data-action / data-arg) ───
-// Remplacent les attributs onclick inline, interdits par la Content-Security-Policy (script-src 'self').
+// ─── Actions déclaratives (CSP strict : zéro onclick inline) ───
 const ACTIONS = {
-  goToAuth, showAuthTab, logoutClub, sendPasswordReset, switchDashTab,
-  openAddCoachModal, openAddSessionModal, openEditCodeModal, closeModal, copyClubInviteText
+  goToAuth,
+  showAuthTab,
+  logoutClub,
+  sendPasswordReset,
+  switchDashTab,
+  openAddCoachModal,
+  openAddSessionModal,
+  openEditCodeModal,
+  closeModal,
+  copyClubInviteText,
+  copyAdminCoachCode,
+  regenerateAdminCoachCode,
+  setBillingCycle,
+  setStructureMode,
+  selectPlan,
+  triggerLogoUpload,
+  clearLogo,
+  pickColor
 };
+
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
