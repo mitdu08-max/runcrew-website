@@ -254,6 +254,19 @@
               <p>Renseignez votre structure, votre logo et votre formule : votre tableau de bord et vos codes d'accès sont générés immédiatement.</p>
             </div>
 
+            <div class="connected-banner" id="regConnectedBanner">
+              <span>Connecté en tant que <strong id="regConnectedEmail"></strong> — complétez simplement la fiche ci-dessous.</span>
+              <button type="button" class="link-btn" data-action="switchAuthAccount">Utiliser un autre compte</button>
+            </div>
+
+            <div class="google-auth-box" id="regGoogleBox">
+              <button type="button" class="btn-google" data-action="signInWithGoogleClub">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.7-4.9 6.8-4.9z"/></svg>
+                Continuer avec Google (compte RunCrew existant ou nouveau)
+              </button>
+              <div class="auth-divider">ou avec votre e-mail</div>
+            </div>
+
             <form id="clubRegisterForm" novalidate>
               <div class="form-group-title"><b>01</b> Type d'espace &amp; formule</div>
 
@@ -394,7 +407,7 @@
                 </div>
               </div>
 
-              <div class="field">
+              <div class="field" id="regPasswordField">
                 <label for="regPassword">Mot de passe du portail <span class="req">*</span></label>
                 <input type="password" id="regPassword" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum">
                 <small>Choisissez un mot de passe unique pour administrer votre structure.</small>
@@ -425,6 +438,14 @@
             <div class="auth-header">
               <h2>Connexion à votre espace Club / Coach</h2>
               <p>Retrouvez vos entraîneurs, vos codes confidentiels d'activation, vos groupes et votre planning.</p>
+            </div>
+
+            <div class="google-auth-box">
+              <button type="button" class="btn-google" data-action="signInWithGoogleClub">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.7-4.9 6.8-4.9z"/></svg>
+                Se connecter avec Google
+              </button>
+              <div class="auth-divider">ou avec votre e-mail</div>
             </div>
 
             <form id="clubLoginForm" novalidate>

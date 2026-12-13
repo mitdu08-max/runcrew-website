@@ -405,11 +405,93 @@ function goToAuth(type) {
 // ─── Écouteur d'authentification ───
 auth.onAuthStateChanged(async (user) => {
   if (user) {
-    await loadClubData(user.uid);
+    const hasClub = await loadClubData(user.uid);
+    if (!hasClub) syncVisitorAuthBanner(user);
   } else {
+    syncVisitorAuthBanner(null);
     showVisitor();
   }
 });
+
+function syncVisitorAuthBanner(user) {
+  const banner = $('regConnectedBanner');
+  const googleBox = $('regGoogleBox');
+  const pwdField = $('regPasswordField');
+  const pwdInput = $('regPassword');
+  const emailInput = $('regEmail');
+  if (!banner || !pwdField || !pwdInput || !emailInput) return;
+
+  if (user && user.email) {
+    $('regConnectedEmail').textContent = user.email;
+    banner.style.display = 'flex';
+    if (googleBox) googleBox.style.display = 'none';
+    emailInput.value = user.email;
+    emailInput.readOnly = true;
+    if (user.displayName && !$('regContactName').value.trim()) {
+      $('regContactName').value = user.displayName;
+    }
+    pwdField.style.display = 'none';
+    pwdInput.required = false;
+    pwdInput.value = '';
+  } else {
+    banner.style.display = 'none';
+    if (googleBox) googleBox.style.display = 'flex';
+    emailInput.readOnly = false;
+    pwdField.style.display = 'block';
+    pwdInput.required = true;
+  }
+}
+
+async function signInWithGoogleClub() {
+  const errBox = $('loginFormBox').style.display !== 'none' ? $('loginErrorBox') : $('regErrorBox');
+  hideError(errBox);
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await auth.signInWithPopup(provider);
+    const hasClub = await loadClubData(cred.user.uid);
+    if (hasClub) {
+      showToast('Connexion réussie !');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      showAuthTab('register');
+      syncVisitorAuthBanner(cred.user);
+      showToast(`Connecté (${cred.user.email}) — complétez la fiche pour créer votre espace.`);
+      $('acces').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } catch (err) {
+    if (err && (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) return;
+    if (err && err.code === 'auth/unauthorized-domain') {
+      showError(errBox, "La connexion Google n'est pas encore autorisée sur ce domaine. Utilisez votre e-mail ou « Recevoir un lien pour définir un mot de passe ».");
+      return;
+    }
+    showError(errBox, authMessage(err));
+  }
+}
+
+async function switchAuthAccount() {
+  await auth.signOut();
+  syncVisitorAuthBanner(null);
+  $('regEmail').value = '';
+  hideError($('regErrorBox'));
+  showToast('Vous pouvez saisir un autre compte.');
+}
+
+async function sendRegisterPasswordReset() {
+  const errBox = $('regErrorBox');
+  const email = $('regEmail').value.trim().toLowerCase();
+  if (!email) {
+    showError(errBox, "Saisissez d'abord votre adresse e-mail.");
+    $('regEmail').focus();
+    return;
+  }
+  try {
+    await auth.sendPasswordResetEmail(email);
+    showError(errBox, `Un e-mail vient d'être envoyé à ${email} pour définir votre mot de passe RunCrew (vérifiez vos spams). Revenez ensuite ici avec ce mot de passe.`, true);
+  } catch (err) {
+    showError(errBox, authMessage(err));
+  }
+}
 
 function showVisitor() {
   $('visitorView').style.display = 'block';
@@ -1031,18 +1113,40 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
 
   try {
     let userUid = null;
-    try {
-      const cred = await auth.createUserWithEmailAndPassword(email, password);
-      userUid = cred.user.uid;
-    } catch (authErr) {
-      if (authErr.code !== 'auth/email-already-in-use') throw authErr;
-      const logCred = await auth.signInWithEmailAndPassword(email, password);
-      userUid = logCred.user.uid;
+    if (auth.currentUser && auth.currentUser.email && auth.currentUser.email.toLowerCase() === email) {
+      userUid = auth.currentUser.uid;
       const existing = await db.collection('clubs').where('ownerUid', '==', userUid).limit(1).get();
       if (!existing.empty) {
         await loadClubData(userUid);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
+      }
+    } else {
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        userUid = cred.user.uid;
+      } catch (authErr) {
+        if (authErr.code !== 'auth/email-already-in-use') throw authErr;
+        try {
+          const logCred = await auth.signInWithEmailAndPassword(email, password);
+          userUid = logCred.user.uid;
+          const existing = await db.collection('clubs').where('ownerUid', '==', userUid).limit(1).get();
+          if (!existing.empty) {
+            await loadClubData(userUid);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+        } catch (signInErr) {
+          errBox.classList.remove('info');
+          errBox.innerHTML = `
+            <div><strong>L'adresse ${esc(email)} existe déjà sur RunCrew</strong> (compte créé via Google, code e-mail ou avec un autre mot de passe).</div>
+            <div class="error-actions">
+              <button type="button" class="btn btn-outline btn-xs" data-action="signInWithGoogleClub">Continuer avec Google</button>
+              <button type="button" class="btn btn-outline btn-xs" data-action="sendRegisterPasswordReset">Définir / réinitialiser le mot de passe</button>
+            </div>`;
+          errBox.style.display = 'block';
+          return;
+        }
       }
     }
 
@@ -1232,7 +1336,10 @@ const ACTIONS = {
   selectPlan,
   triggerLogoUpload,
   clearLogo,
-  pickColor
+  pickColor,
+  signInWithGoogleClub,
+  switchAuthAccount,
+  sendRegisterPasswordReset
 };
 
 document.addEventListener('click', (e) => {
