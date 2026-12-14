@@ -788,20 +788,31 @@ function renderDashboard() {
   $('statCapacityLabel').textContent = isSoloCoach ? 'Max en direct' : 'Capacité licenciés';
   $('statMembersCount').textContent = currentClub.memberCount || '–';
 
-  // Synchronise le Cockpit Live PC
-  if (window.rcCockpit && typeof window.rcCockpit.syncContext === 'function') {
-    window.rcCockpit.syncContext({
-      clubId: currentClubId,
-      clubName: name,
-      structureKind: isSoloCoach ? 'coach' : 'club',
-      sessionCode: currentClub.clubCode || '',
-      groupName: currentClub.groupName || (isSoloCoach ? 'Séance en direct' : 'Groupe principal'),
-      coachName: currentClub.contactName || (auth.currentUser && auth.currentUser.displayName) || 'Coach',
-      maxRunners: plan.maxLiveRunners || 50,
-      accentColor: accent,
-      role: currentRole
-    });
-  }
+  // Synchronise le Cockpit Live PC (avec la liste des groupes/codes entraîneurs)
+  syncCockpitContext();
+}
+
+function syncCockpitContext() {
+  if (!currentClub || !window.rcCockpit || typeof window.rcCockpit.syncContext !== 'function') return;
+  const plan = getPlan(currentClub.planId || (currentClub.clubType === 'coach_pro' ? 'coach_10' : 'club_60'));
+  const isSoloCoach = plan.kind === 'coach';
+  window.rcCockpit.syncContext({
+    clubId: currentClubId,
+    clubName: currentClub.clubName || 'Votre espace',
+    structureKind: isSoloCoach ? 'coach' : 'club',
+    sessionCode: currentClub.clubCode || '',
+    groupName: currentClub.groupName || (isSoloCoach ? 'Séance en direct' : 'Groupe principal'),
+    coachName: currentClub.contactName || (auth.currentUser && auth.currentUser.displayName) || 'Coach',
+    maxRunners: plan.maxLiveRunners || 50,
+    accentColor: currentClub.accentColor || '#FF5500',
+    role: currentRole,
+    coaches: coachesList.map((c) => ({
+      id: c.id,
+      name: `${c.firstname || ''} ${c.lastname || ''}`.trim() || 'Coach',
+      groupName: c.groupName || c.specialty || 'Groupe',
+      sessionCode: c.sessionCode || ''
+    }))
+  });
 }
 
 // ─── Entraîneurs & Codes individuels ───
@@ -851,6 +862,7 @@ async function fetchCoaches() {
       coachesList.push({ id: ref.id, ...data });
     }
     renderCoachesList();
+    syncCockpitContext();
   } catch (err) {
     console.error("Erreur chargement entraîneurs :", err);
   }
@@ -870,6 +882,7 @@ function renderCoachesList() {
         Aucun entraîneur enregistré pour le moment.<br>
         <button class="btn btn-primary btn-sm" type="button" data-action="openAddCoachModal">Ajouter votre premier entraîneur</button>
       </div>`;
+    syncCockpitContext();
     return;
   }
 
@@ -1001,7 +1014,18 @@ $('editCoachCodeForm').addEventListener('submit', async (e) => {
       target.sessionCode = newCode;
       target.groupName = payload.groupName;
     }
+    // En mode Coach Solo, on unifie le code séance partout (1 seul code)
+    const plan = getPlan(currentClub?.planId);
+    if (plan.kind === 'coach') {
+      await db.collection('clubs').doc(currentClubId).update({
+        clubCode: newCode,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(() => {});
+      currentClub.clubCode = newCode;
+      $('dashClubCodeText').textContent = newCode;
+    }
     renderCoachesList();
+    syncCockpitContext();
     closeModal('modalEditCoachCode');
     showToast(`Code séance mis à jour : ${newCode}`);
   } catch (err) {
@@ -1207,12 +1231,20 @@ $('editCodeForm').addEventListener('submit', async (e) => {
         clubCode: newCode,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      // En mode Coach Solo, synchronise aussi le code du coach unique pour n'avoir qu'un seul code
+      const plan = getPlan(currentClub?.planId);
+      if (plan.kind === 'coach' && coachesList.length > 0) {
+        await db.collection('clubs').doc(currentClubId).collection('coaches').doc(coachesList[0].id).update({
+          sessionCode: newCode,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {});
+        coachesList[0].sessionCode = newCode;
+        renderCoachesList();
+      }
     }
     currentClub.clubCode = newCode;
     $('dashClubCodeText').textContent = newCode;
-    if (window.rcCockpit && typeof window.rcCockpit.updateSessionCode === 'function') {
-      window.rcCockpit.updateSessionCode(newCode);
-    }
+    syncCockpitContext();
     closeModal('modalEditCode');
     showToast(`Code séance mis à jour : ${newCode}`);
   } catch (err) {

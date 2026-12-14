@@ -503,14 +503,113 @@
     map.setView(runnerMarkers[runnerId].getLatLng(), Math.max(map.getZoom(), 16), { animate: true });
   }
 
+  // ─── Sélecteur de Groupe / Code Séance (zéro confusion entre code club global et code groupe) ───
+  let selectedGroupCode = '';
+  let selectedGroupLabel = '';
+
+  function rebuildGroupSelector() {
+    const sel = $('cockpitGroupSelect');
+    const wrap = $('cockpitGroupSelectorWrap');
+    const options = [];
+    const seen = new Set();
+
+    // 1. Groupes individuels des entraîneurs en premier (ex. LES TRAILEURS · TONYCHOPPER)
+    if (Array.isArray(ctx.coaches)) {
+      ctx.coaches.forEach((c) => {
+        const clean = (c.sessionCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (clean.length >= 4 && !seen.has(clean)) {
+          seen.add(clean);
+          options.push({
+            code: clean,
+            group: c.groupName || 'Groupe',
+            label: `${c.groupName || 'Groupe'} (${c.name}) — ${clean}`
+          });
+        }
+      });
+    }
+
+    // 2. Code global du club / coach
+    const clubCode = (ctx.sessionCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clubCode.length >= 4 && !seen.has(clubCode)) {
+      seen.add(clubCode);
+      options.push({
+        code: clubCode,
+        group: ctx.role === 'coach' ? (ctx.groupName || 'Mon groupe') : 'Club global',
+        label: ctx.role === 'coach'
+          ? `${ctx.groupName || 'Mon groupe'} — ${clubCode}`
+          : `Club global (${ctx.clubName}) — ${clubCode}`
+      });
+    }
+
+    if (sel) {
+      sel.innerHTML = '';
+      options.forEach((o) => {
+        const opt = document.createElement('option');
+        opt.value = o.code;
+        opt.dataset.group = o.group;
+        opt.textContent = o.label;
+        sel.appendChild(opt);
+      });
+      if (options.length > 0) {
+        const keep = options.find((o) => o.code === selectedGroupCode);
+        const picked = keep || options[0];
+        selectedGroupCode = picked.code;
+        selectedGroupLabel = picked.group;
+        sel.value = picked.code;
+      }
+    }
+    if (wrap) {
+      wrap.style.display = options.length > 0 ? 'flex' : 'none';
+    }
+    if ($('cockpitSetupCode')) $('cockpitSetupCode').textContent = resolveCode();
+    if ($('cockpitSetupGroupHint')) {
+      $('cockpitSetupGroupHint').textContent = selectedGroupLabel ? `Groupe : ${selectedGroupLabel}` : '';
+    }
+  }
+
+  if ($('cockpitGroupSelect')) {
+    $('cockpitGroupSelect').addEventListener('change', () => {
+      const sel = $('cockpitGroupSelect');
+      const opt = sel.options[sel.selectedIndex];
+      selectedGroupCode = sel.value || '';
+      selectedGroupLabel = (opt && opt.dataset && opt.dataset.group) || '';
+      if ($('cockpitSetupCode')) $('cockpitSetupCode').textContent = resolveCode();
+      if ($('cockpitSetupGroupHint')) {
+        $('cockpitSetupGroupHint').textContent = selectedGroupLabel ? `Groupe : ${selectedGroupLabel}` : '';
+      }
+    });
+  }
+
   // ─── Démarrage / Reprise / Écoute RTDB ───
   function resolveCode() {
-    const raw = (ctx.sessionCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (raw.length >= 4 && raw.length <= 12) return raw;
+    const picked = (selectedGroupCode || ctx.sessionCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (picked.length >= 4 && picked.length <= 12) return picked;
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = 'RC';
     for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
     return out;
+  }
+
+  function minimizeCockpitView() {
+    if ($('cockpitLiveView')) $('cockpitLiveView').style.display = 'none';
+    document.body.classList.remove('cockpit-fullscreen-lock');
+    if (activeCode && $('cockpitMinimizedBanner')) {
+      $('cockpitMiniCode').textContent = activeCode;
+      $('cockpitMinimizedBanner').style.display = 'flex';
+    }
+    if ($('cockpitSetupView')) $('cockpitSetupView').style.display = 'block';
+  }
+
+  function reopenCockpitView() {
+    if (!activeCode) return;
+    if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
+    if ($('cockpitSetupView')) $('cockpitSetupView').style.display = 'none';
+    if ($('cockpitLiveView')) $('cockpitLiveView').style.display = 'flex';
+    document.body.classList.add('cockpit-fullscreen-lock');
+    setTimeout(() => {
+      ensureMap();
+      if (map) map.invalidateSize();
+    }, 120);
   }
 
   async function startCockpitSession() {
@@ -588,15 +687,22 @@
     detachSession();
     activeCode = code;
     mapAutoFitted = false;
+    if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
     $('cockpitSetupView').style.display = 'none';
-    $('cockpitLiveView').style.display = 'block';
+    $('cockpitLiveView').style.display = 'flex';
+    document.body.classList.add('cockpit-fullscreen-lock');
     $('cockpitLiveCode').textContent = code;
+    if ($('cockpitLiveGroupTag')) {
+      const grp = selectedGroupLabel || ctx.groupName || '';
+      $('cockpitLiveGroupTag').textContent = grp;
+      $('cockpitLiveGroupTag').style.display = grp ? 'inline-flex' : 'none';
+    }
     $('cockpitRunnerMax').textContent = String(ctx.maxRunners || 50);
 
     setTimeout(() => {
       ensureMap();
       if (map) map.invalidateSize();
-    }, 120);
+    }, 140);
 
     sessionRef = rtdb.ref(`coachSessions/${code}`);
     sessionRef.on('value', (snap) => {
@@ -618,6 +724,8 @@
       clearInterval(chronoInterval);
       chronoInterval = null;
     }
+    document.body.classList.remove('cockpit-fullscreen-lock');
+    if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
     activeCode = null;
     sessionData = null;
     sessionRunningSince = null;
@@ -1183,7 +1291,7 @@
   window.rcCockpit = {
     syncContext(newCtx) {
       ctx = { ...ctx, ...newCtx };
-      if ($('cockpitSetupCode')) $('cockpitSetupCode').textContent = resolveCode();
+      rebuildGroupSelector();
       if (blockQueue.length === 0) {
         blockQueue = PRESETS.seance_2h.map((b) => ({ id: makeId(), ...b }));
       }
@@ -1192,7 +1300,7 @@
     },
     updateSessionCode(code) {
       ctx.sessionCode = code;
-      if ($('cockpitSetupCode')) $('cockpitSetupCode').textContent = resolveCode();
+      rebuildGroupSelector();
     },
     onTabShown(tabName) {
       if (tabName === 'cockpit' && map) {
@@ -1210,6 +1318,8 @@
     submitAndPushBlockNow,
     startCockpitSession,
     resumeCockpitSession,
+    minimizeCockpitView,
+    reopenCockpitView,
     cockpitWhistleStart,
     cockpitWhistleStop,
     cockpitFitBounds,

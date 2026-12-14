@@ -22,7 +22,7 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214g">
+  <link rel="stylesheet" href="/css/club.css?v=20261214h">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
   <!-- Firebase SDK Web (compat) : Auth, Firestore, Realtime DB, Storage & Functions -->
@@ -647,18 +647,35 @@
 
       <!-- Onglet 0 : COCKPIT LIVE PC (Président, Coach solo & Entraîneurs assignés) -->
       <div id="tabCockpit" class="tab-content active">
+        <!-- Bandeau si une séance est ouverte en arrière-plan (mode réduit) -->
+        <div id="cockpitMinimizedBanner" class="cockpit-minimized-banner" style="display:none">
+          <div>
+            <strong>📡 Séance en direct en cours (<span id="cockpitMiniCode">CODE</span>)</strong>
+            <span>Vos sportifs restent connectés — cliquez pour rouvrir la War Room plein écran.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-action="reopenCockpitView">🖥️ Rouvrir le Cockpit plein écran</button>
+        </div>
+
         <!-- Préparation / Ouverture de séance -->
         <div id="cockpitSetupView" class="cockpit-setup-card">
           <div class="cockpit-setup-head">
             <div>
-              <span class="eyebrow">Poste de commandement PC</span>
+              <span class="eyebrow">Poste de commandement PC · Plein écran 0 scroll</span>
               <h2>Animer une séance en direct depuis votre ordinateur</h2>
-              <p>Suivez votre groupe sur carte grand écran, lancez des blocs adaptés à la <strong>VMA enregistrée de chaque sportif</strong>, stoppez ou relancez un coureur et parlez au groupe ou en privé dans leurs écouteurs.</p>
+              <p>Choisissez votre groupe, ouvrez le Cockpit plein écran : carte en couleurs, vitesse &amp; zones VMA, blocs poussés à chaud et micro/TTS toujours sous la main.</p>
             </div>
             <div class="cockpit-code-pill">
-              <span>Code séance</span>
+              <span>Code de la séance</span>
               <strong id="cockpitSetupCode">CODE</strong>
+              <small id="cockpitSetupGroupHint" style="display:block;margin-top:4px;font-size:0.74rem;color:var(--text-2)"></small>
             </div>
+          </div>
+
+          <!-- Sélecteur de Groupe / Code Séance (évite toute confusion entre code Club global et code Groupe) -->
+          <div class="cockpit-group-selector" id="cockpitGroupSelectorWrap">
+            <label for="cockpitGroupSelect">👥 Groupe &amp; code séance à animer :</label>
+            <select id="cockpitGroupSelect" class="cockpit-group-select"></select>
+            <span class="cockpit-group-note">Vos sportifs saisissent ce code dans l'onglet <strong>Rejoindre</strong> de RunCrew.</span>
           </div>
 
           <div class="cockpit-presets-bar">
@@ -679,100 +696,80 @@
           </div>
 
           <div class="cockpit-setup-actions">
-            <button type="button" class="btn btn-primary" id="btnStartCockpitSession" data-action="startCockpitSession">🚀 Ouvrir la séance en direct sur PC</button>
-            <button type="button" class="btn btn-outline" id="btnResumeCockpitSession" data-action="resumeCockpitSession">🔄 Rejoindre / Reprendre la séance en cours</button>
+            <button type="button" class="btn btn-primary" id="btnStartCockpitSession" data-action="startCockpitSession">🚀 Ouvrir le Cockpit Plein Écran</button>
+            <button type="button" class="btn btn-outline" id="btnResumeCockpitSession" data-action="resumeCockpitSession">🔄 Reprendre la séance en cours</button>
           </div>
         </div>
 
-        <!-- Cockpit actif plein écran -->
-        <div id="cockpitLiveView" style="display:none">
-          <div class="cockpit-topbar">
-            <div class="cockpit-live-status">
+        <!-- ═══════════ WAR ROOM PLEIN ÉCRAN 100vw × 100vh (ZÉRO SCROLL) ═══════════ -->
+        <div id="cockpitLiveView" class="cockpit-warroom" style="display:none">
+
+          <!-- 1. BARRE SUPÉRIEURE FIXE (56px) : Statut, Code, Chrono, HUD Groupe, Sifflet, Terminer, Retour portail -->
+          <header class="warroom-topbar">
+            <div class="warroom-top-left">
               <span class="live-dot-badge" id="cockpitStatusBadge">EN ATTENTE</span>
-              <span class="cockpit-code-chip" title="Cliquer pour copier" data-action="copyCockpitCode">🔑 <strong id="cockpitLiveCode">CODE</strong></span>
+              <span class="cockpit-code-chip" title="Cliquer pour copier le code" data-action="copyCockpitCode">🔑 <strong id="cockpitLiveCode">CODE</strong></span>
+              <span class="warroom-group-tag" id="cockpitLiveGroupTag"></span>
               <span class="cockpit-metric-chip">⏱️ <strong id="cockpitChrono">00:00</strong></span>
-              <span class="cockpit-metric-chip">🏃 <strong id="cockpitRunnerCount">0</strong> / <span id="cockpitRunnerMax">50</span></span>
+              <span class="cockpit-metric-chip">🏃 <strong id="cockpitRunnerCount">0</strong>/<span id="cockpitRunnerMax">50</span></span>
+              <div class="warroom-hud-inline">
+                <span title="Vitesse moyenne groupe">⚡ <strong id="cockpitHudAvgSpeed">0.0 km/h</strong></span>
+                <span title="Distance cumulée">📏 <strong id="cockpitHudTotalDist">0.00 km</strong></span>
+                <span title="Cardio moyen">❤️ <strong id="cockpitHudAvgHr">-- bpm</strong></span>
+                <span title="Coureurs dans leur zone VMA">🎯 <strong id="cockpitHudInZone">0/0</strong></span>
+              </div>
             </div>
-            <div class="cockpit-top-actions">
-              <button type="button" class="btn btn-success btn-sm" id="btnWhistleStart" data-action="cockpitWhistleStart">🎺 Sifflet DÉPART</button>
+            <div class="warroom-top-right">
+              <button type="button" class="btn btn-success btn-sm" id="btnWhistleStart" data-action="cockpitWhistleStart">🎺 DÉPART</button>
               <button type="button" class="btn btn-warning btn-sm" id="btnWhistleStop" data-action="cockpitWhistleStop" style="display:none">🛑 STOP GLOBAL</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="cockpitFitBounds">🎯 Tout cadrer</button>
               <button type="button" class="btn btn-danger btn-sm" data-action="cockpitEndSession">🏁 Terminer</button>
+              <button type="button" class="btn btn-outline btn-sm" data-action="minimizeCockpitView" title="Revenir aux onglets du portail sans couper la séance">← Portail</button>
             </div>
-          </div>
+          </header>
 
-          <!-- Bandeau HUD immersif : métriques globales du groupe en direct -->
-          <div class="cockpit-hud-strip">
-            <div class="hud-kpi">
-              <span class="hud-kpi-label">⚡ Vitesse moy. groupe</span>
-              <strong id="cockpitHudAvgSpeed">0.0 km/h</strong>
-            </div>
-            <div class="hud-kpi">
-              <span class="hud-kpi-label">📏 Distance totale</span>
-              <strong id="cockpitHudTotalDist">0.00 km</strong>
-            </div>
-            <div class="hud-kpi">
-              <span class="hud-kpi-label">❤️ Cardio moyen</span>
-              <strong id="cockpitHudAvgHr">-- bpm</strong>
-            </div>
-            <div class="hud-kpi">
-              <span class="hud-kpi-label">🎯 Dans la zone VMA</span>
-              <strong id="cockpitHudInZone">0 / 0</strong>
-            </div>
-          </div>
+          <!-- 2. CORPS CENTRAL (100% de la hauteur restante) : Carte Couleurs + Colonne Télémétrie -->
+          <div class="warroom-body">
+            <!-- Carte plein cadre -->
+            <div class="warroom-map-col" id="cockpitMapWrap">
+              <div id="cockpitMap" class="warroom-map" aria-label="Carte GPS temps réel du groupe"></div>
 
-          <div class="cockpit-grid">
-            <!-- Colonne gauche : Carte grand écran couleurs/satellite/topo + zoom + Bloc actif -->
-            <div class="cockpit-left">
-              <div class="cockpit-map-wrap" id="cockpitMapWrap">
-                <div id="cockpitMap" class="cockpit-map" aria-label="Carte GPS temps réel du groupe"></div>
-
-                <!-- Sélecteur de style de carte en couleurs -->
-                <div class="map-style-switcher" role="group" aria-label="Fond de carte">
-                  <button type="button" class="map-style-btn active" data-mapstyle="color" data-action="setCockpitMapStyle" data-arg="color">🗺️ Couleur</button>
-                  <button type="button" class="map-style-btn" data-mapstyle="satellite" data-action="setCockpitMapStyle" data-arg="satellite">🛰️ Satellite</button>
-                  <button type="button" class="map-style-btn" data-mapstyle="topo" data-action="setCockpitMapStyle" data-arg="topo">⛰️ Topo</button>
-                  <button type="button" class="map-style-btn" data-mapstyle="dark" data-action="setCockpitMapStyle" data-arg="dark">🌑 Sombre</button>
+              <!-- HUD Bloc Actif flottant en haut à gauche sur la carte -->
+              <div class="warroom-hud-block" id="cockpitActiveBlockCard">
+                <div class="warroom-hud-block-text">
+                  <span class="active-block-eyebrow" id="cockpitActiveBlockCat">SÉANCE LIBRE</span>
+                  <strong id="cockpitActiveBlockTitle">Aucun bloc structuré actif</strong>
+                  <span class="active-block-sub" id="cockpitActiveBlockSub">Cliquez sur un bloc en bas pour basculer tous les coureurs sur leur allure VMA.</span>
                 </div>
-
-                <!-- Contrôles zoom + / − / Cadrer / Plein écran -->
-                <div class="map-zoom-controls">
-                  <button type="button" class="map-ctrl-btn" title="Zoomer (+)" data-action="cockpitZoomIn">+</button>
-                  <button type="button" class="map-ctrl-btn" title="Dézoomer (−)" data-action="cockpitZoomOut">−</button>
-                  <button type="button" class="map-ctrl-btn" title="Tout cadrer" data-action="cockpitFitBounds">🎯</button>
-                  <button type="button" class="map-ctrl-btn" title="Plein écran carte" data-action="cockpitToggleFullscreen">⛶</button>
-                </div>
-
-                <div class="cockpit-map-follow-pill" id="cockpitFollowPill" style="display:none">
-                  <span>📍 Suivi caméra : <strong id="cockpitFollowName"></strong></span>
-                  <button type="button" data-action="stopCockpitFollow" aria-label="Arrêter le suivi">✕</button>
-                </div>
-                <div class="cockpit-map-overlay-hint" id="cockpitMapHint">En attente des positions GPS des sportifs…</div>
+                <div class="warroom-hud-block-timer" id="cockpitActiveBlockTimer">--:--</div>
               </div>
 
-              <!-- Bandeau Bloc Actif + Poussée à chaud -->
-              <div class="cockpit-blocks-panel">
-                <div class="cockpit-active-block" id="cockpitActiveBlockCard">
-                  <div class="active-block-left">
-                    <span class="active-block-eyebrow" id="cockpitActiveBlockCat">SÉANCE LIBRE</span>
-                    <strong id="cockpitActiveBlockTitle">Aucun bloc structuré actif</strong>
-                    <span class="active-block-sub" id="cockpitActiveBlockSub">Poussez un bloc ci-dessous : chaque coureur reçoit sa propre allure calculée sur sa VMA dans ses écouteurs sans toucher au téléphone.</span>
-                  </div>
-                  <div class="active-block-timer" id="cockpitActiveBlockTimer">--:--</div>
-                </div>
-
-                <div class="cockpit-hot-bar">
-                  <div class="cockpit-hot-head">
-                    <h4>⚡ Blocs à pousser à chaud (bascule immédiate sur tous les téléphones)</h4>
-                    <button type="button" class="btn btn-primary btn-xs" data-action="openBlockBuilderModal">+ Nouveau bloc à chaud</button>
-                  </div>
-                  <div id="cockpitLiveBlocksRow" class="cockpit-live-blocks-row"></div>
-                </div>
+              <!-- Sélecteur de style de carte en couleurs (haut droite) -->
+              <div class="map-style-switcher" role="group" aria-label="Fond de carte">
+                <button type="button" class="map-style-btn active" data-mapstyle="color" data-action="setCockpitMapStyle" data-arg="color">🗺️ Couleur</button>
+                <button type="button" class="map-style-btn" data-mapstyle="satellite" data-action="setCockpitMapStyle" data-arg="satellite">🛰️ Satellite</button>
+                <button type="button" class="map-style-btn" data-mapstyle="topo" data-action="setCockpitMapStyle" data-arg="topo">⛰️ Topo</button>
+                <button type="button" class="map-style-btn" data-mapstyle="dark" data-action="setCockpitMapStyle" data-arg="dark">🌑 Sombre</button>
               </div>
+
+              <!-- Contrôles zoom + / − / Cadrer / Plein écran (bas droite) -->
+              <div class="map-zoom-controls">
+                <button type="button" class="map-ctrl-btn" title="Zoomer (+)" data-action="cockpitZoomIn">+</button>
+                <button type="button" class="map-ctrl-btn" title="Dézoomer (−)" data-action="cockpitZoomOut">−</button>
+                <button type="button" class="map-ctrl-btn" title="Tout cadrer" data-action="cockpitFitBounds">🎯</button>
+                <button type="button" class="map-ctrl-btn" title="Plein écran navigateur" data-action="cockpitToggleFullscreen">⛶</button>
+              </div>
+
+              <!-- Suivi caméra actif -->
+              <div class="cockpit-map-follow-pill" id="cockpitFollowPill" style="display:none">
+                <span>📍 Suivi caméra : <strong id="cockpitFollowName"></strong></span>
+                <button type="button" data-action="stopCockpitFollow" aria-label="Arrêter le suivi">✕</button>
+              </div>
+
+              <div class="cockpit-map-overlay-hint" id="cockpitMapHint">En attente des positions GPS des sportifs…</div>
             </div>
 
-            <!-- Colonne droite : Mur Télémétrie & Contrôle individuel -->
-            <aside class="cockpit-right">
+            <!-- Colonne Télémétrie droite (hauteur 100%, scroll interne) -->
+            <aside class="warroom-telemetry-col">
               <div class="cockpit-right-head">
                 <h3>Télémétrie en direct</h3>
                 <div class="cockpit-filters">
@@ -783,46 +780,49 @@
                 </div>
               </div>
               <div id="cockpitRunnersList" class="cockpit-runners-list">
-                <div class="empty-state">Aucun coureur connecté pour l'instant.<br>Partagez le code séance : vos sportifs apparaîtront ici dès qu'ils rejoignent.</div>
+                <div class="empty-state">Aucun coureur connecté pour l'instant.<br>Partagez le code séance : vos sportifs apparaîtront ici en direct.</div>
               </div>
+              <div id="cockpitEventLog" class="warroom-event-log"></div>
             </aside>
           </div>
 
-          <!-- Barre de commandement audio & messages TTS (Tout le groupe ou 1 coureur ciblé) -->
-          <div class="cockpit-comms-bar">
-            <div class="cockpit-target-row">
-              <div class="cockpit-target-select-wrap">
-                <label for="cockpitTargetSelect">Destinataire TTS &amp; Micro :</label>
-                <select id="cockpitTargetSelect" class="cockpit-target-select">
-                  <option value="">📢 Tout le groupe (tous les écouteurs)</option>
-                </select>
-              </div>
-              <div class="cockpit-target-pill" id="cockpitTargetPill">
-                📢 Diffusion : <strong>TOUT LE GROUPE</strong>
-              </div>
-              <button type="button" class="btn btn-outline btn-xs" id="btnClearTargetRunner" data-action="clearCockpitTarget" style="display:none">✕ Revenir à tout le groupe</button>
-              <div class="cockpit-quick-chips">
-                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Très bon rythme, continuez comme ça !">🔥 Bon rythme</button>
-                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Pensez à vous hydrater et à relâcher les épaules.">💧 Hydratation</button>
-                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Accélérez progressivement pour le dernier bloc !">⚡ Accélérez</button>
-                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Passage en récupération active, soufflez bien.">🧘 Récup</button>
-              </div>
+          <!-- 3. DOCK DE COMMANDEMENT FIXE EN BAS (toujours visible, zéro scroll !) -->
+          <footer class="warroom-dock">
+            <!-- Ligne A : Blocs à pousser à chaud -->
+            <div class="warroom-hot-strip">
+              <span class="warroom-dock-label">⚡ BLOCS À CHAUD :</span>
+              <div id="cockpitLiveBlocksRow" class="warroom-live-blocks-row"></div>
+              <button type="button" class="btn btn-primary btn-xs warroom-add-block-btn" data-action="openBlockBuilderModal">+ Nouveau bloc</button>
             </div>
 
-            <div class="cockpit-comms-controls">
-              <button type="button" class="btn-ptt" id="btnCockpitPtt" aria-label="Maintenir pour parler au micro">
+            <!-- Ligne B : Cible + Micro Talkie-Walkie + Champ TTS + Raccourcis -->
+            <div class="warroom-comms-row">
+              <div class="warroom-target-box">
+                <select id="cockpitTargetSelect" class="cockpit-target-select" aria-label="Destinataire TTS et Micro">
+                  <option value="">📢 Tout le groupe</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-xs" id="btnClearTargetRunner" data-action="clearCockpitTarget" style="display:none" title="Revenir à tout le groupe">✕</button>
+              </div>
+
+              <button type="button" class="btn-ptt warroom-ptt" id="btnCockpitPtt" aria-label="Maintenir pour parler au micro">
                 <span class="ptt-icon">🎙️</span>
-                <span id="pttLabel">MAINTENIR POUR PARLER (ou touche Espace)</span>
+                <span id="pttLabel">PARLER (Espace)</span>
                 <span class="ptt-timer" id="pttTimer" style="display:none">00:00</span>
               </button>
 
-              <form id="cockpitFlashForm" class="cockpit-flash-form">
-                <input type="text" id="cockpitFlashInput" maxlength="240" placeholder="Écrire un message lu en voix TTS dans les écouteurs (groupe ou coureur ciblé)…" autocomplete="off">
-                <button type="submit" class="btn btn-primary btn-sm" id="btnSendTts">🔊 Lire en TTS</button>
+              <form id="cockpitFlashForm" class="cockpit-flash-form warroom-tts-form">
+                <input type="text" id="cockpitFlashInput" maxlength="240" placeholder="Écrire un message lu en voix TTS dans les écouteurs…" autocomplete="off">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSendTts">🔊 TTS</button>
               </form>
+
+              <div class="warroom-quick-chips">
+                <button type="button" class="quick-chip" title="Bon rythme" data-action="sendQuickFlash" data-arg="Très bon rythme, continuez comme ça !">🔥 Rythme</button>
+                <button type="button" class="quick-chip" title="Hydratation" data-action="sendQuickFlash" data-arg="Pensez à vous hydrater et à relâcher les épaules.">💧 Boire</button>
+                <button type="button" class="quick-chip" title="Accélérez" data-action="sendQuickFlash" data-arg="Accélérez progressivement pour la suite du bloc !">⚡ +Vite</button>
+                <button type="button" class="quick-chip" title="Récupération" data-action="sendQuickFlash" data-arg="Passage en récupération active, soufflez bien.">🧘 Récup</button>
+              </div>
             </div>
-            <div id="cockpitEventLog" class="cockpit-event-log"></div>
-          </div>
+          </footer>
         </div>
       </div>
 
@@ -1257,7 +1257,7 @@
 </footer>
 
 <script src="/js/site.js" defer></script>
-<script src="/js/club.js?v=20261214g" defer></script>
-<script src="/js/club-cockpit.js?v=20261214g" defer></script>
+<script src="/js/club.js?v=20261214h" defer></script>
+<script src="/js/club-cockpit.js?v=20261214h" defer></script>
 </body>
 </html>
