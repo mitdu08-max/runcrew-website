@@ -22,7 +22,7 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214e">
+  <link rel="stylesheet" href="/css/club.css?v=20261214g">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
   <!-- Firebase SDK Web (compat) : Auth, Firestore, Realtime DB, Storage & Functions -->
@@ -701,11 +701,52 @@
             </div>
           </div>
 
+          <!-- Bandeau HUD immersif : métriques globales du groupe en direct -->
+          <div class="cockpit-hud-strip">
+            <div class="hud-kpi">
+              <span class="hud-kpi-label">⚡ Vitesse moy. groupe</span>
+              <strong id="cockpitHudAvgSpeed">0.0 km/h</strong>
+            </div>
+            <div class="hud-kpi">
+              <span class="hud-kpi-label">📏 Distance totale</span>
+              <strong id="cockpitHudTotalDist">0.00 km</strong>
+            </div>
+            <div class="hud-kpi">
+              <span class="hud-kpi-label">❤️ Cardio moyen</span>
+              <strong id="cockpitHudAvgHr">-- bpm</strong>
+            </div>
+            <div class="hud-kpi">
+              <span class="hud-kpi-label">🎯 Dans la zone VMA</span>
+              <strong id="cockpitHudInZone">0 / 0</strong>
+            </div>
+          </div>
+
           <div class="cockpit-grid">
-            <!-- Colonne gauche : Carte grand écran + Bloc actif & Poussée à chaud -->
+            <!-- Colonne gauche : Carte grand écran couleurs/satellite/topo + zoom + Bloc actif -->
             <div class="cockpit-left">
-              <div class="cockpit-map-wrap">
+              <div class="cockpit-map-wrap" id="cockpitMapWrap">
                 <div id="cockpitMap" class="cockpit-map" aria-label="Carte GPS temps réel du groupe"></div>
+
+                <!-- Sélecteur de style de carte en couleurs -->
+                <div class="map-style-switcher" role="group" aria-label="Fond de carte">
+                  <button type="button" class="map-style-btn active" data-mapstyle="color" data-action="setCockpitMapStyle" data-arg="color">🗺️ Couleur</button>
+                  <button type="button" class="map-style-btn" data-mapstyle="satellite" data-action="setCockpitMapStyle" data-arg="satellite">🛰️ Satellite</button>
+                  <button type="button" class="map-style-btn" data-mapstyle="topo" data-action="setCockpitMapStyle" data-arg="topo">⛰️ Topo</button>
+                  <button type="button" class="map-style-btn" data-mapstyle="dark" data-action="setCockpitMapStyle" data-arg="dark">🌑 Sombre</button>
+                </div>
+
+                <!-- Contrôles zoom + / − / Cadrer / Plein écran -->
+                <div class="map-zoom-controls">
+                  <button type="button" class="map-ctrl-btn" title="Zoomer (+)" data-action="cockpitZoomIn">+</button>
+                  <button type="button" class="map-ctrl-btn" title="Dézoomer (−)" data-action="cockpitZoomOut">−</button>
+                  <button type="button" class="map-ctrl-btn" title="Tout cadrer" data-action="cockpitFitBounds">🎯</button>
+                  <button type="button" class="map-ctrl-btn" title="Plein écran carte" data-action="cockpitToggleFullscreen">⛶</button>
+                </div>
+
+                <div class="cockpit-map-follow-pill" id="cockpitFollowPill" style="display:none">
+                  <span>📍 Suivi caméra : <strong id="cockpitFollowName"></strong></span>
+                  <button type="button" data-action="stopCockpitFollow" aria-label="Arrêter le suivi">✕</button>
+                </div>
                 <div class="cockpit-map-overlay-hint" id="cockpitMapHint">En attente des positions GPS des sportifs…</div>
               </div>
 
@@ -747,9 +788,15 @@
             </aside>
           </div>
 
-          <!-- Barre de commandement audio & messages (Groupe ou 1 coureur ciblé) -->
+          <!-- Barre de commandement audio & messages TTS (Tout le groupe ou 1 coureur ciblé) -->
           <div class="cockpit-comms-bar">
             <div class="cockpit-target-row">
+              <div class="cockpit-target-select-wrap">
+                <label for="cockpitTargetSelect">Destinataire TTS &amp; Micro :</label>
+                <select id="cockpitTargetSelect" class="cockpit-target-select">
+                  <option value="">📢 Tout le groupe (tous les écouteurs)</option>
+                </select>
+              </div>
               <div class="cockpit-target-pill" id="cockpitTargetPill">
                 📢 Diffusion : <strong>TOUT LE GROUPE</strong>
               </div>
@@ -770,8 +817,8 @@
               </button>
 
               <form id="cockpitFlashForm" class="cockpit-flash-form">
-                <input type="text" id="cockpitFlashInput" maxlength="240" placeholder="Écrire une consigne lue en vocal (TTS) dans les écouteurs…" autocomplete="off">
-                <button type="submit" class="btn btn-primary btn-sm">Envoyer TTS</button>
+                <input type="text" id="cockpitFlashInput" maxlength="240" placeholder="Écrire un message lu en voix TTS dans les écouteurs (groupe ou coureur ciblé)…" autocomplete="off">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSendTts">🔊 Lire en TTS</button>
               </form>
             </div>
             <div id="cockpitEventLog" class="cockpit-event-log"></div>
@@ -1210,7 +1257,7 @@
 </footer>
 
 <script src="/js/site.js" defer></script>
-<script src="/js/club.js?v=20261214f" defer></script>
-<script src="/js/club-cockpit.js?v=20261214f" defer></script>
+<script src="/js/club.js?v=20261214g" defer></script>
+<script src="/js/club-cockpit.js?v=20261214g" defer></script>
 </body>
 </html>

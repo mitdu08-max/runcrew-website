@@ -75,9 +75,13 @@
   let sessionRunningSince = null;
   let sessionElapsedSec = 0;
 
-  // Carte Leaflet
+  // Carte Leaflet (4 styles couleurs + tracés GPS + zoom + suivi auto)
   let map = null;
+  let activeTileLayers = [];
+  let currentMapStyle = 'color';
   let runnerMarkers = {};
+  let runnerTrails = {};
+  let followedRunnerId = null;
   let mapAutoFitted = false;
 
   // Push-to-Talk micro PC
@@ -313,17 +317,91 @@
     }
   }
 
-  // ─── Carte Leaflet + ArcGIS World Dark Gray (0 €) ───
+  // ─── Carte Leaflet multi-styles en couleurs + Zoom + Plein écran + Tracés live (0 €) ───
+  function buildTileLayersForStyle(style) {
+    if (!window.L) return [];
+    switch (style) {
+      case 'satellite':
+        return [
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+          L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: 0.85 })
+        ];
+      case 'topo':
+        return [
+          L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17 })
+        ];
+      case 'dark':
+        return [
+          L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }),
+          L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, opacity: 0.85 })
+        ];
+      case 'color':
+      default:
+        return [
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 })
+        ];
+    }
+  }
+
+  function applyMapStyle(style) {
+    currentMapStyle = style || 'color';
+    document.querySelectorAll('.map-style-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mapstyle === currentMapStyle);
+    });
+    if (!map) return;
+    activeTileLayers.forEach((l) => map.removeLayer(l));
+    activeTileLayers = buildTileLayersForStyle(currentMapStyle);
+    activeTileLayers.forEach((l) => l.addTo(map));
+  }
+
+  function setCockpitMapStyle(style) {
+    ensureMap();
+    applyMapStyle(style);
+  }
+
   function ensureMap() {
     if (map || !window.L || !$('cockpitMap')) return;
-    map = L.map('cockpitMap', { zoomControl: true, attributionControl: false }).setView([43.45, 6.73], 13);
-    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 18
-    }).addTo(map);
-    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 18,
-      opacity: 0.85
-    }).addTo(map);
+    map = L.map('cockpitMap', {
+      zoomControl: false,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      touchZoom: true,
+      attributionControl: false
+    }).setView([43.45, 6.73], 14);
+    applyMapStyle(currentMapStyle);
+    map.on('dragstart', () => {
+      if (followedRunnerId) stopCockpitFollow();
+    });
+  }
+
+  function cockpitZoomIn() {
+    ensureMap();
+    if (map) map.zoomIn();
+  }
+
+  function cockpitZoomOut() {
+    ensureMap();
+    if (map) map.zoomOut();
+  }
+
+  function cockpitToggleFullscreen() {
+    const wrap = $('cockpitMapWrap');
+    if (!wrap) return;
+    if (!document.fullscreenElement) {
+      if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    setTimeout(() => { if (map) map.invalidateSize(); }, 250);
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    setTimeout(() => { if (map) map.invalidateSize(); }, 180);
+  });
+
+  function stopCockpitFollow() {
+    followedRunnerId = null;
+    if ($('cockpitFollowPill')) $('cockpitFollowPill').style.display = 'none';
   }
 
   function updateMapRunners(runners) {
@@ -340,7 +418,9 @@
       validLatLngs.push(pos);
       const color = RUNNER_COLORS[(r.colorIndex || 0) % RUNNER_COLORS.length];
       const initial = (r.name || 'C').trim().charAt(0).toUpperCase();
-      const pace = formatPaceFromSpeed(r.speed);
+      const spd = (Number(r.speed) || 0).toFixed(1);
+      const pace = formatPaceFromSpeed(Number(r.speed) || 0);
+      const label = `${r.name || 'Coureur'} · ${spd} km/h (${pace}/km)`;
 
       if (!runnerMarkers[r.id]) {
         const icon = L.divIcon({
@@ -350,12 +430,28 @@
           iconAnchor: [17, 17]
         });
         const m = L.marker(pos, { icon }).addTo(map);
-        m.bindTooltip(`${r.name} · ${pace}/km`, { permanent: true, direction: 'top', offset: [0, -16] });
+        m.bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -16] });
         m.on('click', () => targetRunner(r.id, r.name));
         runnerMarkers[r.id] = m;
+        runnerTrails[r.id] = L.polyline([pos], { color, weight: 4, opacity: 0.85 }).addTo(map);
       } else {
         runnerMarkers[r.id].setLatLng(pos);
-        runnerMarkers[r.id].setTooltipContent(`${r.name} · ${pace}/km`);
+        runnerMarkers[r.id].setTooltipContent(label);
+        if (runnerTrails[r.id]) {
+          const pts = runnerTrails[r.id].getLatLngs();
+          const last = pts.length ? pts[pts.length - 1] : null;
+          if (!last || Math.abs(last.lat - pos[0]) > 0.00001 || Math.abs(last.lng - pos[1]) > 0.00001) {
+            runnerTrails[r.id].addLatLng(pos);
+            if (pts.length > 400) {
+              pts.shift();
+              runnerTrails[r.id].setLatLngs(pts);
+            }
+          }
+        }
+      }
+
+      if (followedRunnerId === r.id) {
+        map.panTo(pos, { animate: true, duration: 0.5 });
       }
     });
 
@@ -363,6 +459,10 @@
       if (!seen.has(id)) {
         map.removeLayer(runnerMarkers[id]);
         delete runnerMarkers[id];
+        if (runnerTrails[id]) {
+          map.removeLayer(runnerTrails[id]);
+          delete runnerTrails[id];
+        }
       }
     });
 
@@ -373,7 +473,7 @@
     if (!mapAutoFitted && validLatLngs.length > 0) {
       mapAutoFitted = true;
       if (validLatLngs.length === 1) {
-        map.setView(validLatLngs[0], 15);
+        map.setView(validLatLngs[0], 16);
       } else {
         map.fitBounds(L.latLngBounds(validLatLngs).pad(0.25), { maxZoom: 16 });
       }
@@ -381,6 +481,7 @@
   }
 
   function cockpitFitBounds() {
+    stopCockpitFollow();
     if (!map) return;
     const pts = Object.values(runnerMarkers).map((m) => m.getLatLng());
     if (pts.length === 0) {
@@ -388,15 +489,18 @@
       return;
     }
     if (pts.length === 1) map.setView(pts[0], 16);
-    else map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 16 });
+    else map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 17 });
   }
 
-  function focusRunnerOnMap(runnerId) {
+  function focusRunnerOnMap(runnerId, runnerName) {
     if (!map || !runnerMarkers[runnerId]) {
       showToast('Position GPS de ce coureur non encore reçue.');
       return;
     }
-    map.setView(runnerMarkers[runnerId].getLatLng(), 16, { animate: true });
+    followedRunnerId = runnerId;
+    if ($('cockpitFollowName')) $('cockpitFollowName').textContent = runnerName || 'Coureur';
+    if ($('cockpitFollowPill')) $('cockpitFollowPill').style.display = 'flex';
+    map.setView(runnerMarkers[runnerId].getLatLng(), Math.max(map.getZoom(), 16), { animate: true });
   }
 
   // ─── Démarrage / Reprise / Écoute RTDB ───
@@ -581,9 +685,58 @@
     runners.sort((a, b) => (Number(b.distance) || 0) - (Number(a.distance) || 0));
 
     if ($('cockpitRunnerCount')) $('cockpitRunnerCount').textContent = String(runners.length);
+    updateHudMetrics(runners);
+    syncTargetDropdown(runners);
     updateMapRunners(runners);
     renderRunnersList(runners);
     tickTimers();
+  }
+
+  function updateHudMetrics(runners) {
+    const active = runners.filter((r) => !r.stoppedByCoach);
+    const avgSpd = active.length
+      ? active.reduce((s, r) => s + (Number(r.speed) || 0), 0) / active.length
+      : 0;
+    const totDist = runners.reduce((s, r) => s + (Number(r.distance) || 0), 0);
+    const withHr = runners.filter((r) => Number(r.heartRate) > 0);
+    const avgHr = withHr.length
+      ? Math.round(withHr.reduce((s, r) => s + Number(r.heartRate), 0) / withHr.length)
+      : 0;
+    const inZone = active.filter((r) => r.targetZoneStatus === 'inZone').length;
+
+    if ($('cockpitHudAvgSpeed')) $('cockpitHudAvgSpeed').textContent = `${avgSpd.toFixed(1)} km/h`;
+    if ($('cockpitHudTotalDist')) $('cockpitHudTotalDist').textContent = `${totDist.toFixed(2)} km`;
+    if ($('cockpitHudAvgHr')) $('cockpitHudAvgHr').textContent = avgHr > 0 ? `${avgHr} bpm` : '-- bpm';
+    if ($('cockpitHudInZone')) $('cockpitHudInZone').textContent = `${inZone} / ${active.length}`;
+  }
+
+  function syncTargetDropdown(runners) {
+    const sel = $('cockpitTargetSelect');
+    if (!sel) return;
+    const wanted = targetedRunnerId || '';
+    let html = '<option value="">📢 Tout le groupe (tous les écouteurs)</option>';
+    runners.forEach((r) => {
+      const spd = (Number(r.speed) || 0).toFixed(1);
+      html += `<option value="${esc(r.id)}" data-name="${esc(r.name || 'Coureur')}">🎯 ${esc(r.name || 'Coureur')} uniquement (${spd} km/h)</option>`;
+    });
+    if (sel.innerHTML !== html) {
+      sel.innerHTML = html;
+    }
+    sel.value = wanted;
+  }
+
+  if ($('cockpitTargetSelect')) {
+    $('cockpitTargetSelect').addEventListener('change', () => {
+      const sel = $('cockpitTargetSelect');
+      const val = sel.value;
+      if (!val) {
+        clearCockpitTarget();
+      } else {
+        const opt = sel.options[sel.selectedIndex];
+        const name = (opt && opt.dataset && opt.dataset.name) || 'Coureur';
+        setTargetedRunner(val, name, false);
+      }
+    });
   }
 
   function renderRunnersList(runners) {
@@ -607,7 +760,9 @@
     container.innerHTML = '';
     filtered.forEach((r, idx) => {
       const color = RUNNER_COLORS[(r.colorIndex || idx) % RUNNER_COLORS.length];
-      const pace = formatPaceFromSpeed(Number(r.speed) || 0);
+      const spdNum = Number(r.speed) || 0;
+      const spdPct = Math.min(100, Math.round((spdNum / 22) * 100));
+      const pace = formatPaceFromSpeed(spdNum);
       const dist = (Number(r.distance) || 0).toFixed(2);
       const hr = Number(r.heartRate) > 0 ? `${Math.round(r.heartRate)} bpm` : '--';
       const grp = (r.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A';
@@ -629,22 +784,31 @@
           </div>
           <span class="runner-zone-pill ${esc(zStatus)}">${esc(isStopped ? '⏸ Stoppé' : zText)}</span>
         </div>
+        <div class="runner-speed-hero">
+          <span class="runner-speed-val">⚡ ${spdNum.toFixed(1)} km/h</span>
+          <div class="runner-speed-bar-wrap"><div class="runner-speed-bar" style="width:${spdPct}%"></div></div>
+          <strong style="font-size:0.84rem;color:#E2E8F0">${pace} /km</strong>
+        </div>
         <div class="runner-metrics-grid">
           <div class="runner-metric-cell"><span>Dist.</span><strong>${dist} km</strong></div>
           <div class="runner-metric-cell"><span>Allure</span><strong>${pace}</strong></div>
           <div class="runner-metric-cell"><span>Cardio</span><strong>${hr}</strong></div>
-          <div class="runner-metric-cell"><span>Vitesse</span><strong>${(Number(r.speed) || 0).toFixed(1)}</strong></div>
+          <div class="runner-metric-cell"><span>Statut</span><strong>${isStopped ? 'Pause' : (spdNum > 0.8 ? 'Court' : 'Arrêt')}</strong></div>
         </div>
         <div class="runner-card-actions">
-          <button type="button" class="runner-act-btn" data-act="center">🎯 Carte</button>
+          <button type="button" class="runner-act-btn" data-act="center">🎯 Suivre</button>
           <button type="button" class="runner-act-btn ${isStopped ? 'act-restart' : 'act-stop'}" data-act="stopToggle">${isStopped ? '▶ Relancer' : '⏸ Stopper'}</button>
-          <button type="button" class="runner-act-btn act-mic" data-act="target">${targetedRunnerId === r.id ? '🎙️ Ciblé ✓' : '🎤 Parler en privé'}</button>
+          <button type="button" class="runner-act-btn act-tts" data-act="writeTts">💬 Écrire (TTS)</button>
+          <button type="button" class="runner-act-btn act-mic" data-act="target">${targetedRunnerId === r.id ? '🎙️ Ciblé ✓' : '🎤 Micro privé'}</button>
         </div>
       `;
 
       card.querySelector('[data-act="toggleGrp"]').addEventListener('click', () => toggleRunnerGroup(r.id, grp));
-      card.querySelector('[data-act="center"]').addEventListener('click', () => focusRunnerOnMap(r.id));
+      card.querySelector('[data-act="center"]').addEventListener('click', () => focusRunnerOnMap(r.id, r.name));
       card.querySelector('[data-act="stopToggle"]').addEventListener('click', () => isStopped ? restartRunner(r.id, r.name) : stopRunner(r.id, r.name));
+      card.querySelector('[data-act="writeTts"]').addEventListener('click', () => {
+        setTargetedRunner(r.id, r.name, true);
+      });
       card.querySelector('[data-act="target"]').addEventListener('click', () => targetRunner(r.id, r.name));
       container.appendChild(card);
     });
@@ -751,12 +915,8 @@
     refreshCoachBilans();
   }
 
-  // ─── Ciblage Groupe vs 1 Coureur privé ───
-  function targetRunner(runnerId, runnerName) {
-    if (targetedRunnerId === runnerId) {
-      clearCockpitTarget();
-      return;
-    }
+  // ─── Ciblage Groupe vs 1 Coureur privé (Micro + TTS) ───
+  function setTargetedRunner(runnerId, runnerName, focusInput) {
     targetedRunnerId = runnerId;
     targetedRunnerName = runnerName || 'Coureur';
     const pill = $('cockpitTargetPill');
@@ -764,10 +924,26 @@
       pill.classList.add('is-private');
       pill.innerHTML = `🎯 Diffusion PRIVÉE : <strong>${esc(targetedRunnerName)}</strong> uniquement`;
     }
+    if ($('cockpitTargetSelect')) $('cockpitTargetSelect').value = runnerId;
     if ($('btnClearTargetRunner')) $('btnClearTargetRunner').style.display = 'inline-flex';
-    if ($('cockpitFlashInput')) $('cockpitFlashInput').placeholder = `Message vocal (TTS) privé pour ${targetedRunnerName}…`;
+    const input = $('cockpitFlashInput');
+    if (input) {
+      input.placeholder = `Message privé lu en voix TTS dans les écouteurs de ${targetedRunnerName}…`;
+      if (focusInput) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => input.focus(), 180);
+      }
+    }
     renderLiveState();
-    showToast(`Micro et messages ciblés sur ${targetedRunnerName} uniquement.`);
+    showToast(`TTS & Micro ciblés sur ${targetedRunnerName} uniquement.`);
+  }
+
+  function targetRunner(runnerId, runnerName) {
+    if (targetedRunnerId === runnerId) {
+      clearCockpitTarget();
+      return;
+    }
+    setTargetedRunner(runnerId, runnerName, false);
   }
 
   function clearCockpitTarget() {
@@ -778,8 +954,11 @@
       pill.classList.remove('is-private');
       pill.innerHTML = '📢 Diffusion : <strong>TOUT LE GROUPE</strong>';
     }
+    if ($('cockpitTargetSelect')) $('cockpitTargetSelect').value = '';
     if ($('btnClearTargetRunner')) $('btnClearTargetRunner').style.display = 'none';
-    if ($('cockpitFlashInput')) $('cockpitFlashInput').placeholder = 'Écrire une consigne lue en vocal (TTS) dans les écouteurs…';
+    if ($('cockpitFlashInput')) {
+      $('cockpitFlashInput').placeholder = 'Écrire un message lu en voix TTS dans les écouteurs (groupe ou coureur ciblé)…';
+    }
     renderLiveState();
   }
 
@@ -1034,6 +1213,11 @@
     cockpitWhistleStart,
     cockpitWhistleStop,
     cockpitFitBounds,
+    cockpitZoomIn,
+    cockpitZoomOut,
+    cockpitToggleFullscreen,
+    setCockpitMapStyle,
+    stopCockpitFollow,
     cockpitEndSession,
     copyCockpitCode,
     clearCockpitTarget,
