@@ -74,6 +74,9 @@
   let chronoInterval = null;
   let sessionRunningSince = null;
   let sessionElapsedSec = 0;
+  let hasStartedOnce = false;
+  let blockRemainingSec = null;
+  let lastBlockSeqTracked = 0;
 
   // Carte Leaflet (4 styles couleurs + tracés GPS + zoom + suivi auto)
   let map = null;
@@ -281,7 +284,7 @@
     await pushBlockLive(blk);
   }
 
-  function blockToRtdbPayload(b, seqNum) {
+  function blockToRtdbPayload(b, seqNum, startRunning) {
     const zm = ZONE_META[b.targetZone || 'NONE'] || ZONE_META.NONE;
     const durationSec = b.category === 'interval'
       ? ((b.series || 10) * ((b.effortSec || 30) + (b.recoverySec || 30)))
@@ -300,18 +303,26 @@
       recoverySec: b.category === 'interval' ? (b.recoverySec || 30) : 0,
       targetGroup: b.targetGroup || 'ALL',
       instructions: String(b.instructions || '').slice(0, 160),
-      startedAt: firebase.database.ServerValue.TIMESTAMP
+      startedAt: startRunning ? firebase.database.ServerValue.TIMESTAMP : 0
     };
   }
 
   async function pushBlockLive(b) {
     if (!activeCode || !rtdb) return;
+    const isRunning = sessionData && sessionData.isRunning === true;
     blockSeq = Math.max(blockSeq, (sessionData && sessionData.activeBlock && sessionData.activeBlock.seq) || 0) + 1;
-    const payload = blockToRtdbPayload(b, blockSeq);
+    const payload = blockToRtdbPayload(b, blockSeq, isRunning);
+    blockRemainingSec = payload.durationSec;
+    lastBlockSeqTracked = blockSeq;
     try {
       await rtdb.ref(`coachSessions/${activeCode}/activeBlock`).set(payload);
-      showToast(`⚡ Bloc poussé sur les téléphones : ${b.title}`);
-      logCockpitEvent(`Bloc poussé → ${b.title} (${blockSummaryLine(b)})`);
+      if (isRunning) {
+        showToast(`⚡ Bloc lancé en direct : ${b.title}`);
+        logCockpitEvent(`Bloc lancé → ${b.title} (${blockSummaryLine(b)})`);
+      } else {
+        showToast(`📋 Bloc prêt (en attente de votre DÉPART) : ${b.title}`);
+        logCockpitEvent(`Bloc préparé (pause) → ${b.title}`);
+      }
     } catch (err) {
       showToast('Erreur envoi du bloc : ' + err.message, true);
     }
@@ -624,8 +635,12 @@
       btn.textContent = 'Ouverture de la séance…';
     }
     const code = resolveCode();
-    const firstBlock = blockQueue.length ? blockToRtdbPayload(blockQueue[0], 1) : null;
+    // Séance ouverte en ATTENTE (isRunning: false) — le bloc est prêt mais ne décompte PAS avant DÉPART !
+    const firstBlock = blockQueue.length ? blockToRtdbPayload(blockQueue[0], 1, false) : null;
     blockSeq = firstBlock ? 1 : 0;
+    blockRemainingSec = firstBlock ? firstBlock.durationSec : null;
+    lastBlockSeqTracked = blockSeq;
+    hasStartedOnce = false;
 
     const payload = {
       coachId: uid(),
@@ -730,28 +745,37 @@
     sessionData = null;
     sessionRunningSince = null;
     sessionElapsedSec = 0;
+    hasStartedOnce = false;
+    blockRemainingSec = null;
+    lastBlockSeqTracked = 0;
     targetedRunnerId = null;
     targetedRunnerName = '';
   }
 
   function tickTimers() {
     if (!sessionData) return;
-    if (sessionData.isRunning) {
+    const isRunning = sessionData.isRunning === true;
+    if (isRunning) {
+      hasStartedOnce = true;
       if (!sessionRunningSince) sessionRunningSince = Date.now() - (sessionElapsedSec * 1000);
       sessionElapsedSec = Math.floor((Date.now() - sessionRunningSince) / 1000);
+      if (blockRemainingSec !== null && blockRemainingSec > 0) {
+        blockRemainingSec = Math.max(0, blockRemainingSec - 1);
+      }
     } else {
       sessionRunningSince = null;
     }
     if ($('cockpitChrono')) $('cockpitChrono').textContent = formatMMSS(sessionElapsedSec);
 
-    // Compte à rebours du bloc actif
+    // Compte à rebours du bloc actif — figé en ATTENTE / PAUSE, ne décompte QUE si isRunning === true
     const blk = sessionData.activeBlock;
     const timerEl = $('cockpitActiveBlockTimer');
     if (timerEl) {
-      if (blk && blk.durationSec && blk.startedAt) {
-        const elapsed = Math.floor((Date.now() - Number(blk.startedAt)) / 1000);
-        const rem = Math.max(0, Number(blk.durationSec) - Math.max(0, elapsed));
-        timerEl.textContent = formatMMSS(rem);
+      if (blk && blk.durationSec) {
+        if (blockRemainingSec === null) {
+          blockRemainingSec = Number(blk.durationSec) || 0;
+        }
+        timerEl.textContent = formatMMSS(blockRemainingSec);
       } else {
         timerEl.textContent = '--:--';
       }
@@ -761,21 +785,32 @@
   function renderLiveState() {
     if (!sessionData) return;
     const isRunning = sessionData.isRunning === true;
+    if (isRunning) hasStartedOnce = true;
     const badge = $('cockpitStatusBadge');
     if (badge) {
-      badge.textContent = isRunning ? '● EN COURS' : 'EN ATTENTE';
+      badge.textContent = isRunning ? '● EN COURS' : (hasStartedOnce ? '⏸ EN PAUSE' : '⏳ EN ATTENTE');
       badge.classList.toggle('running', isRunning);
     }
-    if ($('btnWhistleStart')) $('btnWhistleStart').style.display = isRunning ? 'none' : 'inline-flex';
-    if ($('btnWhistleStop')) $('btnWhistleStop').style.display = isRunning ? 'inline-flex' : 'none';
+    const startBtn = $('btnWhistleStart');
+    if (startBtn) {
+      startBtn.style.display = isRunning ? 'none' : 'inline-flex';
+      startBtn.textContent = hasStartedOnce ? '▶ REPRENDRE' : '▶ DÉPART';
+    }
+    if ($('btnWhistlePause')) $('btnWhistlePause').style.display = isRunning ? 'inline-flex' : 'none';
 
     // Bloc actif
     const blk = sessionData.activeBlock;
     if (blk) {
-      blockSeq = Math.max(blockSeq, Number(blk.seq) || 0);
+      const seqNum = Number(blk.seq) || 0;
+      if (seqNum !== lastBlockSeqTracked) {
+        lastBlockSeqTracked = seqNum;
+        blockRemainingSec = Number(blk.durationSec) || 0;
+      }
+      blockSeq = Math.max(blockSeq, seqNum);
       const cat = CATEGORY_META[blk.category] || CATEGORY_META.free;
       const zm = ZONE_META[blk.targetZone || 'NONE'] || ZONE_META.NONE;
-      $('cockpitActiveBlockCat').textContent = `${cat.icon} BLOC ACTIF #${blk.seq || 1} · ${cat.label.toUpperCase()}`;
+      const stateTag = isRunning ? 'EN COURS' : (hasStartedOnce ? 'EN PAUSE' : 'PRÊT · EN ATTENTE DU DÉPART');
+      $('cockpitActiveBlockCat').textContent = `${cat.icon} ${stateTag} · ${cat.label.toUpperCase()}`;
       $('cockpitActiveBlockTitle').textContent = blk.title || cat.label;
       const details = [];
       if (blk.category === 'interval') details.push(`${blk.series}×${blk.effortSec}s/${blk.recoverySec}s`);
@@ -922,26 +957,51 @@
     });
   }
 
-  // ─── Commandes globales & individuelles ───
+  // ─── Commandes globales (DÉPART / PAUSE / STOP-RAZ) & individuelles ───
   async function cockpitWhistleStart() {
     if (!activeCode || !rtdb || !uid()) return;
+    const wasPaused = hasStartedOnce;
     try {
-      await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: true });
+      const updates = { isRunning: true };
+      if (sessionData && sessionData.activeBlock && !sessionData.activeBlock.startedAt) {
+        updates['activeBlock/startedAt'] = firebase.database.ServerValue.TIMESTAMP;
+      }
+      await rtdb.ref(`coachSessions/${activeCode}`).update(updates);
       await pushMessage('whistle', 'start', null);
-      showToast('🎺 Coup de sifflet DÉPART envoyé !');
-      logCockpitEvent('🎺 Sifflet DÉPART');
+      hasStartedOnce = true;
+      showToast(wasPaused ? '▶ Séance REPRISE !' : '🎺 Coup de sifflet DÉPART envoyé !');
+      logCockpitEvent(wasPaused ? '▶ REPRISE de la séance' : '🎺 Sifflet DÉPART');
     } catch (err) {
       showToast('Erreur départ : ' + err.message, true);
     }
   }
 
-  async function cockpitWhistleStop() {
+  async function cockpitWhistlePause() {
     if (!activeCode || !rtdb || !uid()) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
       await pushMessage('whistle', 'stop', null);
-      showToast('🛑 STOP GLOBAL envoyé au groupe.');
-      logCockpitEvent('🛑 STOP GLOBAL');
+      showToast('⏸ Séance en PAUSE (chronos figés, les coureurs peuvent souffler / boire).');
+      logCockpitEvent('⏸ PAUSE globale');
+    } catch (err) {
+      showToast('Erreur pause : ' + err.message, true);
+    }
+  }
+
+  async function cockpitStopResetBlock() {
+    if (!activeCode || !rtdb || !uid()) return;
+    try {
+      await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
+      await pushMessage('whistle', 'stop', null);
+      if (sessionData && sessionData.activeBlock && sessionData.activeBlock.durationSec) {
+        blockRemainingSec = Number(sessionData.activeBlock.durationSec) || 0;
+        await rtdb.ref(`coachSessions/${activeCode}/activeBlock/startedAt`).set(0);
+      }
+      hasStartedOnce = false;
+      tickTimers();
+      renderLiveState();
+      showToast('⏹ Bloc stoppé et remis à zéro — cliquez sur ▶ DÉPART quand vous êtes prêt.');
+      logCockpitEvent('⏹ STOP & remise à zéro du bloc');
     } catch (err) {
       showToast('Erreur stop : ' + err.message, true);
     }
@@ -1321,7 +1381,8 @@
     minimizeCockpitView,
     reopenCockpitView,
     cockpitWhistleStart,
-    cockpitWhistleStop,
+    cockpitWhistlePause,
+    cockpitStopResetBlock,
     cockpitFitBounds,
     cockpitZoomIn,
     cockpitZoomOut,
