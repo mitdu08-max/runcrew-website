@@ -414,6 +414,12 @@
       showToast('Connexion requise pour ouvrir une séance live.', true);
       return;
     }
+    const btn = $('btnStartCockpitSession');
+    const origText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Ouverture de la séance…';
+    }
     const code = resolveCode();
     const firstBlock = blockQueue.length ? blockToRtdbPayload(blockQueue[0], 1) : null;
     blockSeq = firstBlock ? 1 : 0;
@@ -429,9 +435,7 @@
       structureKind: ctx.structureKind || 'club',
       groupName: ctx.groupName || 'Groupe',
       objective: { type: 'free' },
-      program: { type: 'free', warmupSec: 0, cooldownSec: 0, series: 1, effortSec: 0, recoverySec: 0, distMeters: 0, targetSec: 0, durationSec: 0 },
-      runners: {},
-      messages: {}
+      program: { type: 'free', warmupSec: 0, cooldownSec: 0, series: 1, effortSec: 0, recoverySec: 0, distMeters: 0, targetSec: 0, durationSec: 0 }
     };
     if (firstBlock) payload.activeBlock = firstBlock;
 
@@ -441,7 +445,13 @@
       showToast(`Séance live ouverte sur PC — Code : ${code}`);
       logCockpitEvent(`Séance ouverte (code ${code})`);
     } catch (err) {
-      showToast('Impossible d\'ouvrir la séance : ' + err.message, true);
+      console.error('[COCKPIT] startCockpitSession error:', err);
+      showToast('Impossible d\'ouvrir la séance : ' + (err && err.message ? err.message : err), true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
     }
   }
 
