@@ -505,11 +505,15 @@ async function loadClubData(uid) {
   try {
     const snap = await db.collection('clubs').where('ownerUid', '==', uid).limit(1).get();
     if (snap.empty) {
-      const userEmail = auth.currentUser.email;
-      const snapByEmail = await db.collection('clubs').where('email', '==', userEmail).limit(1).get();
-      if (!snapByEmail.empty) {
-        currentClubId = snapByEmail.docs[0].id;
-        currentClub = snapByEmail.docs[0].data();
+      const userEmail = auth.currentUser && auth.currentUser.email ? auth.currentUser.email.toLowerCase() : '';
+      if (userEmail) {
+        try {
+          const snapByEmail = await db.collection('clubs').where('email', '==', userEmail).limit(1).get();
+          if (!snapByEmail.empty) {
+            currentClubId = snapByEmail.docs[0].id;
+            currentClub = snapByEmail.docs[0].data();
+          }
+        } catch (_) {}
       }
     } else {
       currentClubId = snap.docs[0].id;
@@ -970,11 +974,6 @@ $('editCodeForm').addEventListener('submit', async (e) => {
     return;
   }
   try {
-    const dup = await db.collection('clubs').where('clubCode', '==', newCode).limit(1).get();
-    if (!dup.empty && dup.docs[0].id !== currentClubId) {
-      showError(errBox, "Ce code est déjà utilisé par une autre structure. Choisissez-en un autre.");
-      return;
-    }
     await db.collection('clubs').doc(currentClubId).update({
       clubCode: newCode,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1150,13 +1149,9 @@ $('clubRegisterForm').addEventListener('submit', async (e) => {
       }
     }
 
+    // Code club unique généré côté client (sans scanner l'annuaire privé des autres clubs)
     const clean = clubName.replace(/[^a-zA-Z]/g, '').toUpperCase();
-    let clubCode = '';
-    for (let i = 0; i < 6; i++) {
-      clubCode = clean.substring(0, 5).padEnd(5, 'C') + Math.floor(10 + Math.random() * 90);
-      const dup = await db.collection('clubs').where('clubCode', '==', clubCode).limit(1).get();
-      if (dup.empty) break;
-    }
+    const clubCode = (clean.substring(0, 5).padEnd(4, 'C') + randomToken(3)).slice(0, 10);
 
     const adminCoachCode = generateCoachActivationCode();
 
