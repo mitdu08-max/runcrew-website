@@ -1051,17 +1051,49 @@
     const code = activeCode;
     const snapshot = sessionData || {};
     try {
-      const runners = Object.values(snapshot.runners || {});
-      const totalKm = runners.reduce((acc, r) => acc + (Number(r.distance) || 0), 0);
+      const runnersEntries = Object.entries(snapshot.runners || {});
+      const runnersArray = runnersEntries.map(([rId, r]) => {
+        const obj = r || {};
+        const spd = Number(obj.speed) || 0;
+        return {
+          id: String(rId),
+          name: String(obj.name || 'Coureur').slice(0, 40),
+          distance: Number((Number(obj.distance) || 0).toFixed(2)),
+          sessionSeconds: Math.round(Number(obj.sessionSeconds || sessionElapsedSec) || 0),
+          pace: (obj.pace && String(obj.pace) !== '--:--') ? String(obj.pace) : formatPaceFromSpeed(spd),
+          elevationGain: Number((Number(obj.elevationGain) || 0).toFixed(1)),
+          elevationLoss: Number((Number(obj.elevationLoss) || 0).toFixed(1)),
+          finishRank: obj.finishRank != null ? Number(obj.finishRank) : null,
+          stoppedByCoach: obj.stoppedByCoach === true,
+          heartRate: Math.round(Number(obj.heartRate) || 0),
+          cadence: Math.round(Number(obj.cadence) || 0),
+          gapSpeed: Number((Number(obj.gapSpeed) || 0).toFixed(2)),
+          groupId: (obj.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A',
+          complianceScore: Number(obj.complianceScore != null ? obj.complianceScore : 100),
+          targetZoneStatus: String(obj.targetZoneStatus || 'unknown')
+        };
+      });
+      const totalKm = runnersArray.reduce((acc, r) => acc + r.distance, 0);
+      const activeTitle = snapshot.activeBlock && snapshot.activeBlock.title
+        ? `💻 ${snapshot.activeBlock.title}`
+        : (blockQueue.length ? `💻 Séance ${blockQueue.length} blocs` : '💻 Cockpit PC');
+      const ts = firebase.firestore.FieldValue.serverTimestamp();
       await db.collection('coachHistory').doc(uid()).collection('sessions').add({
+        // Champs unifiés compatibles App Mobile (CoachHistoryScreen) + Portail Web
+        date: ts,
+        endedAt: ts,
         sessionCode: code,
         clubId: ctx.clubId || '',
         clubName: ctx.clubName || 'RunCrew',
         coachName: ctx.coachName || 'Coach',
+        durationSeconds: sessionElapsedSec,
         durationSec: sessionElapsedSec,
-        runnerCount: runners.length,
+        programLabel: activeTitle,
+        objectiveLabel: selectedGroupLabel ? `🏟️ ${selectedGroupLabel}` : '🔓 Libre',
+        totalRunners: runnersArray.length,
+        runnerCount: runnersArray.length,
         totalDistanceKm: Number(totalKm.toFixed(2)),
-        endedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        runners: runnersArray,
         source: 'web_cockpit_pc'
       });
     } catch (err) {
@@ -1307,25 +1339,34 @@
     copyText(activeCode, `Code séance ${activeCode} copié !`);
   }
 
-  // ─── Bilans (historique coachHistory/{uid}/sessions) ───
+  // ─── Bilans (historique Cloud partagé PC / Tablette / Téléphone : coachHistory/{uid}/sessions) ───
   async function refreshCoachBilans() {
     const container = $('coachBilansList');
     if (!container || !uid()) return;
     try {
-      const snap = await db.collection('coachHistory').doc(uid()).collection('sessions')
-        .orderBy('endedAt', 'desc').limit(20).get();
+      const snap = await db.collection('coachHistory').doc(uid()).collection('sessions').limit(40).get();
       if (snap.empty) {
-        container.innerHTML = '<div class="empty-state" style="margin-top:8px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici dès que vous clôturerez une séance.</div>';
+        container.innerHTML = '<div class="empty-state" style="margin-top:8px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici (synchronisés entre PC, tablette et téléphone) dès que vous clôturerez une séance.</div>';
         return;
       }
-      container.innerHTML = '';
+      const docs = [];
       snap.forEach((doc) => {
         const s = doc.data() || {};
-        const dt = s.endedAt && s.endedAt.toDate ? s.endedAt.toDate() : null;
+        const rawTs = s.date || s.endedAt;
+        const dt = rawTs && rawTs.toDate ? rawTs.toDate() : null;
+        docs.push({ id: doc.id, s, ms: dt ? dt.getTime() : 0, dt });
+      });
+      docs.sort((a, b) => b.ms - a.ms);
+
+      container.innerHTML = '';
+      docs.slice(0, 25).forEach(({ s, dt }) => {
         const dateStr = dt ? dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Récent';
-        const dur = formatMMSS(s.durationSec || s.durationSeconds || 0);
-        const count = s.runnerCount || (Array.isArray(s.runners) ? s.runners.length : 0);
-        const km = Number(s.totalDistanceKm || 0).toFixed(1);
+        const dur = formatMMSS(s.durationSeconds != null ? s.durationSeconds : (s.durationSec || 0));
+        const runnersArr = Array.isArray(s.runners) ? s.runners : [];
+        const count = s.totalRunners != null ? s.totalRunners : (s.runnerCount != null ? s.runnerCount : runnersArr.length);
+        const computedKm = runnersArr.reduce((acc, r) => acc + (Number(r && r.distance) || 0), 0);
+        const km = Number(s.totalDistanceKm != null ? s.totalDistanceKm : computedKm).toFixed(1);
+        const title = s.programLabel || s.clubName || ctx.clubName || 'Séance Coach';
         const item = document.createElement('div');
         item.className = 'session-item';
         item.innerHTML = `
@@ -1335,7 +1376,7 @@
               <div class="session-date-hour">${esc(dur)}</div>
             </div>
             <div class="session-info">
-              <h4>${esc(s.clubName || ctx.clubName || 'Séance Coach')} — ${esc(dateStr)}</h4>
+              <h4>${esc(title)} — ${esc(dateStr)}</h4>
               <p>🏃 ${count} sportif(s) · 📏 ${km} km cumulés${s.source === 'web_cockpit_pc' ? ' · 💻 Cockpit PC' : ' · 📱 App Mobile'}</p>
             </div>
           </div>
