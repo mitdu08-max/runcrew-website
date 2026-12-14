@@ -234,6 +234,67 @@
   let isRecording = false;
   let spaceHeld = false;
 
+  // ─── Mode Démo Interactive France (12 villes · 100 % local · 0 € Firebase) ───
+  const FRANCE_DEMO_ROSTER = [
+    { id: 'demo_lille',      name: 'Lucas (Lille)',      city: 'Lille',      lat: 50.6292, lng: 3.0573,  vma: 17.5, group: 'A', bias: 0.00 },
+    { id: 'demo_brest',      name: 'Sarah (Brest)',      city: 'Brest',      lat: 48.3904, lng: -4.4861, vma: 13.5, group: 'B', bias: -0.14 },
+    { id: 'demo_strasbourg', name: 'Maxime (Strasb.)',   city: 'Strasbourg', lat: 48.5734, lng: 7.7521,  vma: 16.5, group: 'A', bias: 0.02 },
+    { id: 'demo_paris',      name: 'Léa (Paris)',        city: 'Paris',      lat: 48.8566, lng: 2.3522,  vma: 15.0, group: 'A', bias: -0.01 },
+    { id: 'demo_nantes',     name: 'Thomas (Nantes)',    city: 'Nantes',     lat: 47.2184, lng: -1.5536, vma: 14.0, group: 'B', bias: 0.01 },
+    { id: 'demo_annecy',     name: 'Chloé (Annecy)',     city: 'Annecy',     lat: 45.8992, lng: 6.1294,  vma: 18.5, group: 'A', bias: 0.13 },
+    { id: 'demo_lyon',       name: 'Julien (Lyon)',      city: 'Lyon',       lat: 45.7640, lng: 4.8357,  vma: 16.0, group: 'A', bias: 0.00 },
+    { id: 'demo_bordeaux',   name: 'Camille (Bord.)',    city: 'Bordeaux',   lat: 44.8378, lng: -0.5792, vma: 13.0, group: 'B', bias: -0.02 },
+    { id: 'demo_biarritz',   name: 'Alex (Biarritz)',    city: 'Biarritz',   lat: 43.4832, lng: -1.5586, vma: 15.5, group: 'A', bias: 0.01 },
+    { id: 'demo_toulouse',   name: 'Manon (Toulouse)',   city: 'Toulouse',   lat: 43.6047, lng: 1.4442,  vma: 14.5, group: 'B', bias: 0.00 },
+    { id: 'demo_marseille',  name: 'Romain (Mars.)',     city: 'Marseille',  lat: 43.2965, lng: 5.3698,  vma: 17.0, group: 'A', bias: 0.02 },
+    { id: 'demo_frejus',     name: 'Emma (Fréjus)',      city: 'Fréjus',     lat: 43.4334, lng: 6.7370,  vma: 12.5, group: 'B', bias: -0.01 }
+  ];
+
+  const DEMO_SHOWCASE_BLOCKS = [
+    { category: 'warmup',   title: 'Échauffement cardio Z2',      durationMin: 15, targetZone: 'Z2',   targetGroup: 'ALL', instructions: 'Départ souple en aisance respiratoire, gammes et éducatifs.' },
+    { category: 'run_zone', title: 'Seuil VMA Z4',                durationMin: 20, targetZone: 'Z4',   targetGroup: 'ALL', instructions: 'Allure soutenue calibrée automatiquement sur la VMA de chaque coureur.' },
+    { category: 'interval', title: '10× 30s VMA / 30s trot',      durationMin: 10, targetZone: 'Z5',   series: 10, effortSec: 30, recoverySec: 30, targetGroup: 'ALL', instructions: '30 secondes dynamiques à 100 % VMA, 30 secondes trot actif.' },
+    { category: 'recovery', title: 'Récupération active Z1',      durationMin: 10, targetZone: 'Z1',   targetGroup: 'ALL', instructions: 'Trot très lent, respiration profonde et hydratation.' },
+    { category: 'strength', title: 'PPG & Gainage sur place',     durationMin: 15, targetZone: 'NONE', targetGroup: 'ALL', instructions: 'Sur place : gainage 3×45s, squats, fentes · sans alerte allure GPS.' }
+  ];
+
+  let demoMode = false;
+  let demoTickInterval = null;
+  let demoAthletes = [];
+  let demoTickCount = 0;
+
+  function speakDemoTts(text) {
+    try {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 240));
+      u.lang = 'fr-FR';
+      u.rate = 1.04;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const fr = voices.find((v) => (v.lang || '').toLowerCase().startsWith('fr'));
+      if (fr) u.voice = fr;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function clearMapLayers() {
+    if (!map) {
+      runnerMarkers = {};
+      runnerTrails = {};
+      return;
+    }
+    Object.keys(runnerMarkers).forEach((id) => {
+      try { map.removeLayer(runnerMarkers[id]); } catch (_) {}
+    });
+    Object.keys(runnerTrails).forEach((id) => {
+      try { map.removeLayer(runnerTrails[id]); } catch (_) {}
+    });
+    runnerMarkers = {};
+    runnerTrails = {};
+    stopCockpitFollow();
+  }
+
   function uid() {
     return auth.currentUser ? auth.currentUser.uid : null;
   }
@@ -757,6 +818,7 @@
     const zm = ZONE_META[b.targetZone || 'NONE'] || ZONE_META.NONE;
     const isInt = isIntervalBlock(b);
     const durationSec = blockDurationSec(b);
+    const tsVal = demoMode ? Date.now() : firebase.database.ServerValue.TIMESTAMP;
     return {
       seq: seqNum,
       blockId: b.id || makeId(),
@@ -771,12 +833,32 @@
       recoverySec: isInt ? (b.recoverySec || 30) : 0,
       targetGroup: b.targetGroup || 'ALL',
       instructions: String(b.instructions || '').slice(0, 160),
-      startedAt: startRunning ? firebase.database.ServerValue.TIMESTAMP : 0
+      startedAt: startRunning ? tsVal : 0
     };
   }
 
   async function pushBlockLive(b) {
-    if (!activeCode || !rtdb) return;
+    if (!activeCode) return;
+    if (demoMode) {
+      const isRunning = sessionData && sessionData.isRunning === true;
+      blockSeq = Math.max(blockSeq, (sessionData && sessionData.activeBlock && sessionData.activeBlock.seq) || 0) + 1;
+      const payload = blockToRtdbPayload(b, blockSeq, isRunning);
+      blockRemainingSec = payload.durationSec;
+      lastBlockSeqTracked = blockSeq;
+      sessionData.activeBlock = payload;
+      updateDemoAthletesTick(false);
+      renderLiveState();
+      if (isRunning) {
+        showToast(`⚡ [DÉMO] Tous les coureurs basculent sur : ${b.title}`);
+        logCockpitEvent(`⚡ Bloc poussé à chaud → ${b.title} (${blockSummaryLine(b)})`);
+        speakDemoTts(`Nouveau bloc : ${b.title}. ${b.instructions || ''}`);
+      } else {
+        showToast(`📋 [DÉMO] Bloc prêt (cliquez ▶ DÉPART) : ${b.title}`);
+        logCockpitEvent(`📋 Bloc préparé (pause) → ${b.title}`);
+      }
+      return;
+    }
+    if (!rtdb) return;
     const isRunning = sessionData && sessionData.isRunning === true;
     blockSeq = Math.max(blockSeq, (sessionData && sessionData.activeBlock && sessionData.activeBlock.seq) || 0) + 1;
     const payload = blockToRtdbPayload(b, blockSeq, isRunning);
@@ -1167,7 +1249,12 @@
   }
 
   function attachSession(code) {
+    if (demoMode) exitFranceDemo(true);
     detachSession();
+    clearMapLayers();
+    if ($('cockpitDemoBanner')) $('cockpitDemoBanner').style.display = 'none';
+    if ($('btnEndCockpitSession')) $('btnEndCockpitSession').style.display = 'inline-flex';
+    if ($('btnMinimizeCockpit')) $('btnMinimizeCockpit').style.display = 'inline-flex';
     activeCode = code;
     mapAutoFitted = false;
     if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
@@ -1427,6 +1514,20 @@
 
   // ─── Commandes globales (DÉPART / PAUSE / STOP-RAZ) & individuelles ───
   async function cockpitWhistleStart() {
+    if (demoMode && sessionData) {
+      const wasPaused = hasStartedOnce;
+      sessionData.isRunning = true;
+      if (sessionData.activeBlock && !sessionData.activeBlock.startedAt) {
+        sessionData.activeBlock.startedAt = Date.now();
+      }
+      hasStartedOnce = true;
+      updateDemoAthletesTick(false);
+      renderLiveState();
+      showToast(wasPaused ? '▶ [DÉMO] Séance REPRISE pour les 12 athlètes !' : '🎺 [DÉMO] Coup de sifflet DÉPART envoyé aux 12 villes !');
+      logCockpitEvent(wasPaused ? '▶ REPRISE globale (12 athlètes)' : '🎺 Sifflet DÉPART global');
+      speakDemoTts(wasPaused ? 'Reprise de la séance, c\'est reparti !' : 'Départ ! Bonne séance à tous.');
+      return;
+    }
     if (!activeCode || !rtdb || !uid()) return;
     const wasPaused = hasStartedOnce;
     try {
@@ -1445,6 +1546,15 @@
   }
 
   async function cockpitWhistlePause() {
+    if (demoMode && sessionData) {
+      sessionData.isRunning = false;
+      updateDemoAthletesTick(false);
+      renderLiveState();
+      showToast('⏸ [DÉMO] Séance en PAUSE — les 12 athlètes s\'arrêtent et soufflent.');
+      logCockpitEvent('⏸ PAUSE globale (12 athlètes)');
+      speakDemoTts('Pause générale, hydratez-vous et relâchez les jambes.');
+      return;
+    }
     if (!activeCode || !rtdb || !uid()) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
@@ -1457,6 +1567,20 @@
   }
 
   async function cockpitStopResetBlock() {
+    if (demoMode && sessionData) {
+      sessionData.isRunning = false;
+      if (sessionData.activeBlock && sessionData.activeBlock.durationSec) {
+        blockRemainingSec = Number(sessionData.activeBlock.durationSec) || 0;
+        sessionData.activeBlock.startedAt = 0;
+      }
+      hasStartedOnce = false;
+      updateDemoAthletesTick(false);
+      tickTimers();
+      renderLiveState();
+      showToast('⏹ [DÉMO] Bloc stoppé et remis à zéro — cliquez ▶ DÉPART pour repartir.');
+      logCockpitEvent('⏹ STOP & remise à zéro du bloc');
+      return;
+    }
     if (!activeCode || !rtdb || !uid()) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
@@ -1476,6 +1600,16 @@
   }
 
   async function stopRunner(runnerId, runnerName) {
+    if (demoMode && sessionData && sessionData.runners && sessionData.runners[runnerId]) {
+      const a = demoAthletes.find((x) => x.id === runnerId);
+      if (a) a.stoppedByCoach = true;
+      sessionData.runners[runnerId].stoppedByCoach = true;
+      sessionData.runners[runnerId].speed = 0;
+      renderLiveState();
+      showToast(`⏸ [DÉMO] ${runnerName || 'Coureur'} mis en pause à distance.`);
+      logCockpitEvent(`⏸ Stoppé à distance : ${runnerName}`);
+      return;
+    }
     if (!activeCode || !rtdb) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}/runners/${runnerId}`).update({
@@ -1490,6 +1624,16 @@
   }
 
   async function restartRunner(runnerId, runnerName) {
+    if (demoMode && sessionData && sessionData.runners && sessionData.runners[runnerId]) {
+      const a = demoAthletes.find((x) => x.id === runnerId);
+      if (a) a.stoppedByCoach = false;
+      sessionData.runners[runnerId].stoppedByCoach = false;
+      updateDemoAthletesTick(false);
+      renderLiveState();
+      showToast(`▶ [DÉMO] ${runnerName || 'Coureur'} relancé !`);
+      logCockpitEvent(`▶ Relancé : ${runnerName}`);
+      return;
+    }
     if (!activeCode || !rtdb) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}/runners/${runnerId}`).update({
@@ -1505,8 +1649,16 @@
   }
 
   async function toggleRunnerGroup(runnerId, currentGrp) {
-    if (!activeCode || !rtdb) return;
     const next = currentGrp === 'A' ? 'B' : 'A';
+    if (demoMode && sessionData && sessionData.runners && sessionData.runners[runnerId]) {
+      const a = demoAthletes.find((x) => x.id === runnerId);
+      if (a) a.group = next;
+      sessionData.runners[runnerId].groupId = next;
+      renderLiveState();
+      showToast(`[DÉMO] Athlète basculé en Groupe ${next}.`);
+      return;
+    }
+    if (!activeCode || !rtdb) return;
     try {
       await rtdb.ref(`coachSessions/${activeCode}/runners/${runnerId}`).update({ groupId: next });
       showToast(`Athlète basculé en Groupe ${next}.`);
@@ -1654,9 +1806,16 @@
   async function sendQuickFlash(text) {
     if (!activeCode) return;
     const target = targetedRunnerId || null;
+    const who = target ? targetedRunnerName : 'tout le groupe';
+    if (demoMode) {
+      const prefix = target ? `${targetedRunnerName.split(' (')[0]}, ` : '';
+      speakDemoTts(prefix + text);
+      showToast(`🔊 [DÉMO] Voix TTS diffusée dans les écouteurs de ${who} !`);
+      logCockpitEvent(`🔊 TTS → ${who} : "${text}"`);
+      return;
+    }
     try {
       await pushMessage('flash', text, target);
-      const who = target ? targetedRunnerName : 'tout le groupe';
       showToast(`💬 Envoyé (TTS) à ${who}.`);
       logCockpitEvent(`💬 TTS → ${who} : "${text}"`);
     } catch (err) {
@@ -1691,6 +1850,23 @@
   }
 
   async function startPttRecording() {
+    if (demoMode && activeCode) {
+      if (isRecording) return;
+      isRecording = true;
+      pttStartedAt = Date.now();
+      const btn = $('btnCockpitPtt');
+      if (btn) btn.classList.add('recording');
+      if ($('pttLabel')) $('pttLabel').textContent = targetedRunnerId ? `DÉMO PRIVÉ (${targetedRunnerName})…` : 'DÉMO VOCAL GROUPE…';
+      if ($('pttTimer')) {
+        $('pttTimer').style.display = 'inline-block';
+        $('pttTimer').textContent = '00:00';
+      }
+      pttTimerId = setInterval(() => {
+        const sec = Math.floor((Date.now() - pttStartedAt) / 1000);
+        if ($('pttTimer')) $('pttTimer').textContent = formatMMSS(sec);
+      }, 250);
+      return;
+    }
     if (isRecording || !activeCode || !storage || !uid()) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showToast('Votre navigateur ne supporte pas le micro. Utilisez les consignes TTS.', true);
@@ -1738,6 +1914,17 @@
       pttTimerId = null;
     }
     const elapsedMs = Date.now() - pttStartedAt;
+    if (demoMode) {
+      cleanupPttUi();
+      const who = targetedRunnerId ? targetedRunnerName : 'les 12 athlètes';
+      if (elapsedMs < 350) {
+        showToast('Maintenez le bouton PARLER au moins 1 seconde (ou utilisez 🔊 TTS pour écouter la voix !).');
+      } else {
+        showToast(`🎙️ [DÉMO] Message vocal diffusé instantanément dans les écouteurs de ${who} !`);
+        logCockpitEvent(`🎙️ Vocal Talkie-Walkie (${(elapsedMs / 1000).toFixed(1)}s) → ${who}`);
+      }
+      return;
+    }
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
       mediaRecorder._rcTooShort = elapsedMs < 350;
       mediaRecorder.stop();
@@ -1804,7 +1991,254 @@
 
   function copyCockpitCode() {
     if (!activeCode) return;
+    if (demoMode) {
+      showToast('Mode Démo : créez votre espace Club / Coach pour obtenir votre code séance personnalisé !');
+      return;
+    }
     copyText(activeCode, `Code séance ${activeCode} copié !`);
+  }
+
+  // ─── Moteur de simulation 12 villes de France (100 % navigateur · 0 € Firebase) ───
+  function updateDemoAthletesTick(advancePosition) {
+    if (!demoMode || !sessionData) return;
+    demoTickCount += 1;
+    const isRunning = sessionData.isRunning === true;
+    const blk = sessionData.activeBlock || null;
+    const isStationary = blk && (blk.category === 'strength' || blk.category === 'stretching');
+    const targetZone = (blk && blk.targetZone && ZONE_META[blk.targetZone]) ? blk.targetZone : 'NONE';
+    const zm = ZONE_META[targetZone] || ZONE_META.NONE;
+    const dtSec = 1.2;
+
+    const runnersMap = {};
+    demoAthletes.forEach((a, idx) => {
+      let spd = 0;
+      let hr = 98 + (idx % 5) * 3;
+      let zStatus = 'unknown';
+      let zLabel = '—';
+
+      if (a.stoppedByCoach) {
+        spd = 0;
+        hr = 104 + (idx % 4) * 3;
+        zStatus = 'unknown';
+        zLabel = '⏸ Stoppé';
+      } else if (!isRunning) {
+        spd = 0;
+        hr = 102 + (idx % 5) * 2;
+        zStatus = 'unknown';
+        zLabel = '⏳ Prêt';
+      } else if (isStationary) {
+        spd = 0;
+        hr = Math.round(114 + (idx % 6) * 3 + Math.sin((demoTickCount + idx) * 0.4) * 4);
+        zStatus = 'inZone';
+        zLabel = '💪 Sur place';
+      } else {
+        // Vitesse cible calculée individuellement sur la VMA de chaque coureur
+        const minKmh = zm.minPct > 0 ? (a.vma * zm.minPct / 100) : (a.vma * 0.68);
+        const maxKmh = zm.maxPct > 0 ? (a.vma * zm.maxPct / 100) : (a.vma * 0.80);
+        const midKmh = (minKmh + maxKmh) / 2;
+        const wave = Math.sin((demoTickCount * 0.28) + idx * 1.1) * 0.045;
+        spd = Math.max(6.2, midKmh * (1 + a.bias + wave));
+        const pctVma = spd / a.vma;
+        hr = Math.min(194, Math.max(118, Math.round(108 + pctVma * 82 + Math.sin(demoTickCount + idx) * 2)));
+
+        if (zm.minPct > 0) {
+          if (spd < minKmh * 0.98) {
+            zStatus = 'belowZone';
+            zLabel = `🔵 Trop lent (${minKmh.toFixed(1)}–${maxKmh.toFixed(1)})`;
+          } else if (spd > maxKmh * 1.02) {
+            zStatus = 'aboveZone';
+            zLabel = `🔴 Trop rapide (${minKmh.toFixed(1)}–${maxKmh.toFixed(1)})`;
+          } else {
+            zStatus = 'inZone';
+            zLabel = `🟢 ${targetZone} (${minKmh.toFixed(1)}–${maxKmh.toFixed(1)})`;
+          }
+        } else {
+          zStatus = 'inZone';
+          zLabel = '🟢 Libre';
+        }
+
+        if (advancePosition) {
+          const distM = (spd / 3.6) * dtSec;
+          a.distance += distM / 1000;
+          a.angleRad += (distM / a.radiusM) * (idx % 2 === 0 ? 1 : -1);
+          const cosLat = Math.max(0.2, Math.cos(a.homeLat * Math.PI / 180));
+          a.lat = a.homeLat + (a.radiusM * Math.cos(a.angleRad)) / 111320;
+          a.lng = a.homeLng + (a.radiusM * Math.sin(a.angleRad)) / (111320 * cosLat);
+        }
+      }
+
+      a.speed = spd;
+      a.heartRate = hr;
+      runnersMap[a.id] = {
+        name: a.name,
+        lat: a.lat,
+        lng: a.lng,
+        speed: Number(spd.toFixed(1)),
+        distance: Number(a.distance.toFixed(2)),
+        heartRate: hr,
+        cadence: spd > 1 ? Math.round(162 + (spd - 8) * 2.1) : 0,
+        groupId: a.group,
+        colorIndex: idx,
+        stoppedByCoach: a.stoppedByCoach,
+        targetZoneStatus: zStatus,
+        targetZoneLabel: zLabel,
+        vmaKmh: a.vma
+      };
+    });
+    sessionData.runners = runnersMap;
+  }
+
+  function startFranceDemo() {
+    exitFranceDemo(true);
+    detachSession();
+    clearMapLayers();
+
+    demoMode = true;
+    demoTickCount = 0;
+    activeCode = 'DEMOFRANCE';
+    hasStartedOnce = true;
+    sessionElapsedSec = 420; // 07:00 déjà écoulées pour un réalisme immédiat
+    sessionRunningSince = Date.now() - (sessionElapsedSec * 1000);
+    currentFilter = 'all';
+    targetedRunnerId = null;
+    targetedRunnerName = '';
+    mapAutoFitted = false;
+
+    // Charger les 5 blocs vitrines dans le dock à chaud
+    blockQueue = DEMO_SHOWCASE_BLOCKS.map((b) => ({ id: makeId(), ...b }));
+    const initialBlock = blockToRtdbPayload(blockQueue[1], 1, true); // Seuil VMA Z4 actif
+    blockSeq = 1;
+    lastBlockSeqTracked = 1;
+    blockRemainingSec = Math.max(60, initialBlock.durationSec - 180); // 17:00 restantes
+
+    // Initialiser les 12 coureurs aux 4 coins de la France
+    demoAthletes = FRANCE_DEMO_ROSTER.map((r, idx) => {
+      const radiusM = 360 + (idx % 4) * 95;
+      const angleRad = idx * 0.9;
+      const cosLat = Math.max(0.2, Math.cos(r.lat * Math.PI / 180));
+      return {
+        id: r.id,
+        name: r.name,
+        city: r.city,
+        homeLat: r.lat,
+        homeLng: r.lng,
+        lat: r.lat + (radiusM * Math.cos(angleRad)) / 111320,
+        lng: r.lng + (radiusM * Math.sin(angleRad)) / (111320 * cosLat),
+        radiusM,
+        angleRad,
+        vma: r.vma,
+        group: r.group,
+        bias: r.bias,
+        distance: Number((1.15 + (r.vma - 12) * 0.14 + (idx % 3) * 0.08).toFixed(2)),
+        speed: 0,
+        heartRate: 152,
+        stoppedByCoach: false
+      };
+    });
+
+    sessionData = {
+      coachId: 'demo_coach',
+      coachName: 'Coach Démo',
+      isActive: true,
+      isRunning: true,
+      maxRunners: 60,
+      structureName: 'RunCrew Démo France',
+      groupName: '4 Coins de la France',
+      activeBlock: initialBlock,
+      runners: {}
+    };
+
+    // UI War Room en mode Démo
+    if ($('cockpitDemoBanner')) $('cockpitDemoBanner').style.display = 'flex';
+    if ($('btnEndCockpitSession')) $('btnEndCockpitSession').style.display = 'none';
+    if ($('btnMinimizeCockpit')) $('btnMinimizeCockpit').style.display = 'none';
+    if ($('cockpitLiveCode')) $('cockpitLiveCode').textContent = 'DEMOFRANCE';
+    if ($('cockpitLiveGroupTag')) {
+      $('cockpitLiveGroupTag').textContent = '🇫🇷 12 villes de France';
+      $('cockpitLiveGroupTag').style.display = 'inline-flex';
+    }
+    if ($('cockpitRunnerMax')) $('cockpitRunnerMax').textContent = '60';
+    if ($('cockpitEventLog')) $('cockpitEventLog').innerHTML = '';
+
+    document.querySelectorAll('.filter-chip').forEach((b) => {
+      b.classList.toggle('active', b.dataset.filter === 'all');
+    });
+    clearCockpitTarget();
+
+    if ($('cockpitLiveView')) $('cockpitLiveView').style.display = 'flex';
+    document.body.classList.add('cockpit-fullscreen-lock');
+
+    updateDemoAthletesTick(false);
+    renderLiveBlocksRow();
+
+    setTimeout(() => {
+      ensureMap();
+      if (map) {
+        map.invalidateSize();
+        renderLiveState();
+        const pts = demoAthletes.map((a) => [a.lat, a.lng]);
+        if (pts.length > 1) {
+          map.fitBounds(L.latLngBounds(pts).pad(0.14), { maxZoom: 7 });
+          mapAutoFitted = true;
+        }
+      } else {
+        renderLiveState();
+      }
+    }, 140);
+
+    logCockpitEvent('🇫🇷 12 athlètes connectés (Lille, Brest, Paris, Lyon, Marseille, Fréjus…)');
+    logCockpitEvent('⚡ Bloc actif : Seuil VMA Z4 — allures calculées sur la VMA de chacun');
+    showToast('🇫🇷 Démo Live ouverte : 12 athlètes en direct ! Testez les blocs VMA, la carte Satellite et le TTS.');
+
+    chronoInterval = setInterval(tickTimers, 1000);
+    demoTickInterval = setInterval(() => {
+      if (!demoMode) return;
+      updateDemoAthletesTick(true);
+      renderLiveState();
+    }, 1200);
+  }
+
+  function exitFranceDemo(silent) {
+    const wasDemo = demoMode;
+    demoMode = false;
+    if (demoTickInterval) {
+      clearInterval(demoTickInterval);
+      demoTickInterval = null;
+    }
+    if (chronoInterval) {
+      clearInterval(chronoInterval);
+      chronoInterval = null;
+    }
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (_) {}
+
+    if (wasDemo) {
+      clearMapLayers();
+      activeCode = null;
+      sessionData = null;
+      demoAthletes = [];
+      targetedRunnerId = null;
+      targetedRunnerName = '';
+      if ($('cockpitDemoBanner')) $('cockpitDemoBanner').style.display = 'none';
+      if ($('btnEndCockpitSession')) $('btnEndCockpitSession').style.display = 'inline-flex';
+      if ($('btnMinimizeCockpit')) $('btnMinimizeCockpit').style.display = 'inline-flex';
+      if ($('cockpitLiveView')) $('cockpitLiveView').style.display = 'none';
+      document.body.classList.remove('cockpit-fullscreen-lock');
+      if (!silent) {
+        showToast('Démo Live fermée.');
+      }
+    }
+  }
+
+  function exitDemoToRegister() {
+    exitFranceDemo(true);
+    if (typeof window.goToAuth === 'function') {
+      window.goToAuth('register');
+    } else {
+      const el = $('acces');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // ─── Bilans (historique Cloud partagé PC / Tablette / Téléphone : coachHistory/{uid}/sessions) ───
@@ -1910,6 +2344,17 @@
     clearCockpitTarget,
     setCockpitFilter,
     sendQuickFlash,
-    refreshCoachBilans
+    refreshCoachBilans,
+    startFranceDemo,
+    exitFranceDemo,
+    exitDemoToRegister
   });
+
+  // Lancement direct depuis runcrew.fr via /club?demo=france
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === 'france') {
+      setTimeout(() => startFranceDemo(), 220);
+    }
+  } catch (_) {}
 })();

@@ -1582,3 +1582,78 @@ body.cockpit-fullscreen-lock {
   background: rgba(245, 158, 11, 0.18);
   color: #FBBF24;
 }
+
+/* ─── BOUTON & BANDEAU MODE DÉMO LIVE FRANCE (12 ATHLÈTES · 0 €) ─── */
+.btn-demo-live {
+  background: linear-gradient(135deg, #0EA5E9 0%, #22C55E 100%);
+  color: #04131D !important;
+  font-weight: 800;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 8px 28px rgba(14, 165, 233, 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-demo-live:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 10px 32px rgba(34, 197, 94, 0.34);
+}
+.demo-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #04131D;
+  box-shadow: 0 0 0 0 rgba(4, 19, 29, 0.55);
+  animation: rcDemoPulse 1.6s infinite;
+}
+@keyframes rcDemoPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(4, 19, 29, 0.6); }
+  70%  { box-shadow: 0 0 0 8px rgba(4, 19, 29, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(4, 19, 29, 0); }
+}
+
+.warroom-demo-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.24) 0%, rgba(16, 185, 129, 0.18) 55%, rgba(255, 85, 0, 0.18) 100%);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.42);
+}
+.warroom-demo-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.demo-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #0EA5E9;
+  color: #031522;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.demo-banner-text {
+  font-size: 0.8rem;
+  color: #E2E8F0;
+  font-weight: 500;
+}
+.warroom-demo-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@media (max-width: 980px) {
+  .demo-banner-text { display: none; }
+}
