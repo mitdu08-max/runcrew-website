@@ -708,6 +708,7 @@ function renderCoachesList() {
             </div>
             <div style="display:flex;gap:6px">
               <button class="btn btn-outline btn-xs" type="button" data-copy-secret="${esc(c.id)}" title="Copier le code confidentiel">Copier</button>
+              <button class="btn btn-outline btn-xs" type="button" data-edit-secret="${esc(c.id)}" title="Personnaliser le code confidentiel">✎</button>
               <button class="btn btn-outline btn-xs" type="button" data-regen-secret="${esc(c.id)}" title="Régénérer le code confidentiel">↻</button>
             </div>
           </div>
@@ -737,6 +738,7 @@ function renderCoachesList() {
     card.querySelector('[data-copy-secret]').addEventListener('click', () => {
       copyText(c.activationCode, `Code confidentiel de ${c.firstname} copié.`);
     });
+    card.querySelector('[data-edit-secret]').addEventListener('click', () => openEditCoachSecretModal(c.id));
     card.querySelector('[data-regen-secret]').addEventListener('click', () => regenerateCoachSecret(c.id));
     card.querySelector('[data-edit-session]').addEventListener('click', () => openEditCoachCodeModal(c.id));
     card.querySelector('[data-copy-session]').addEventListener('click', () => copyGroupSessionInvite(c));
@@ -998,6 +1000,71 @@ function copyAdminCoachCode() {
   if (!currentClub || !currentClub.adminCoachCode) return;
   copyText(currentClub.adminCoachCode, 'Code confidentiel d\'activation Coach copié.');
 }
+
+function openEditAdminSecretModal() {
+  if (!currentClub) return;
+  $('editSecretTargetCoachId').value = '';
+  $('modalEditAdminSecretTitle').textContent = 'Personnaliser votre code confidentiel';
+  $('newCustomAdminSecret').value = currentClub.adminCoachCode || '';
+  hideError($('editAdminSecretError'));
+  openModal('modalEditAdminSecret');
+}
+
+function openEditCoachSecretModal(coachId) {
+  const coach = coachesList.find((c) => c.id === coachId);
+  if (!coach) return;
+  $('editSecretTargetCoachId').value = coach.id;
+  $('modalEditAdminSecretTitle').textContent = `Code confidentiel · ${coach.firstname}`;
+  $('newCustomAdminSecret').value = coach.activationCode || '';
+  hideError($('editAdminSecretError'));
+  openModal('modalEditAdminSecret');
+}
+
+$('editAdminSecretForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = $('editAdminSecretError');
+  hideError(errBox);
+  const raw = $('newCustomAdminSecret').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const clean = raw.replace(/-+/g, '-').replace(/^-|-$/g, '');
+  if (clean.length < 6 || clean.length > 20) {
+    showError(errBox, 'Le code confidentiel doit comporter entre 6 et 20 caractères (lettres, chiffres ou tirets).');
+    return;
+  }
+  const targetCoachId = $('editSecretTargetCoachId').value;
+  try {
+    if (targetCoachId) {
+      await db.collection('clubs').doc(currentClubId).collection('coaches').doc(targetCoachId).update({
+        activationCode: clean,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      const target = coachesList.find((c) => c.id === targetCoachId);
+      if (target) target.activationCode = clean;
+      renderCoachesList();
+    } else {
+      const prevAdminCode = currentClub.adminCoachCode;
+      await db.collection('clubs').doc(currentClubId).update({
+        adminCoachCode: clean,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      currentClub.adminCoachCode = clean;
+      $('dashAdminCoachCode').textContent = clean;
+      // Si un coach de l'équipe partageait le code admin (ex. Coach Solo), on le synchronise aussi
+      const matching = coachesList.find((c) => c.activationCode === prevAdminCode);
+      if (matching) {
+        await db.collection('clubs').doc(currentClubId).collection('coaches').doc(matching.id).update({
+          activationCode: clean,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {});
+        matching.activationCode = clean;
+        renderCoachesList();
+      }
+    }
+    closeModal('modalEditAdminSecret');
+    showToast(`Code confidentiel enregistré : ${clean}`);
+  } catch (err) {
+    showError(errBox, "Erreur lors de la mise à jour : " + err.message);
+  }
+});
 
 async function regenerateAdminCoachCode() {
   if (!confirm("Régénérer votre code confidentiel d'activation Coach ? L'ancien code ne sera plus valide.")) return;
@@ -1325,6 +1392,7 @@ const ACTIONS = {
   closeModal,
   copyClubInviteText,
   copyAdminCoachCode,
+  openEditAdminSecretModal,
   regenerateAdminCoachCode,
   setBillingCycle,
   setStructureMode,

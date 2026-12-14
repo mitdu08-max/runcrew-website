@@ -22,7 +22,7 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214c">
+  <link rel="stylesheet" href="/css/club.css?v=20261214d">
 
   <!-- Firebase SDK Web (compat) pour Auth & Firestore -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -580,6 +580,7 @@
             <div class="code-badge-large compact" id="dashAdminCoachCode">RC-XXXX-XXXX</div>
             <div class="code-actions">
               <button class="btn btn-outline btn-xs" type="button" data-action="copyAdminCoachCode"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copier le code</button>
+              <button class="btn btn-outline btn-xs" type="button" data-action="openEditAdminSecretModal"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Personnaliser</button>
               <button class="btn btn-outline btn-xs" type="button" data-action="regenerateAdminCoachCode"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Régénérer</button>
             </div>
           </div>
@@ -862,6 +863,25 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalEditAdminSecret" role="dialog" aria-modal="true" aria-labelledby="modalEditAdminSecretTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalEditAdminSecretTitle">Personnaliser le code confidentiel</h3>
+      <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalEditAdminSecret" aria-label="Fermer">&times;</button>
+    </div>
+    <form id="editAdminSecretForm">
+      <input type="hidden" id="editSecretTargetCoachId">
+      <div class="field">
+        <label for="newCustomAdminSecret">Nouveau code confidentiel (6 à 20 caractères, lettres, chiffres ou tirets) <span class="req">*</span></label>
+        <input type="text" id="newCustomAdminSecret" class="code" required minlength="6" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ex : RC-ESTEREL-01">
+        <small>Choisissez un code difficile à deviner par vos sportifs (minimum 6 caractères). Ne le partagez qu'à l'entraîneur concerné.</small>
+      </div>
+      <button type="submit" class="btn btn-primary submit-btn">Enregistrer le code confidentiel</button>
+      <div id="editAdminSecretError" class="error-msg" role="alert"></div>
+    </form>
+  </div>
+</div>
+
 <div id="rcToast" class="rc-toast" role="status" aria-live="polite"></div>
 
 <footer class="site-footer">
@@ -916,6 +936,6 @@
 </footer>
 
 <script src="/js/site.js" defer></script>
-<script src="/js/club.js?v=20261214c" defer></script>
+<script src="/js/club.js?v=20261214d" defer></script>
 </body>
 </html>
