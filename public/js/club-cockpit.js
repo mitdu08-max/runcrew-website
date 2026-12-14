@@ -13,41 +13,179 @@
     warmup:     { icon: '🔥', label: 'Échauffement / Cardio' },
     run_zone:   { icon: '🏃', label: 'Course Zone VMA' },
     interval:   { icon: '⚡', label: 'Fractionné' },
+    hills:      { icon: '⛰️', label: 'Côtes / Trail' },
     recovery:   { icon: '🧘', label: 'Récupération' },
-    strength:   { icon: '💪', label: 'Renfo musculaire' },
+    strength:   { icon: '💪', label: 'PPG / Renfo' },
     stretching: { icon: '🤸', label: 'Étirements' },
     free:       { icon: '🔓', label: 'Libre' }
   };
 
   const ZONE_META = {
-    Z1:   { label: 'Z1 · Récup (<65% VMA)', minPct: 50, maxPct: 65 },
-    Z2:   { label: 'Z2 · Cardio (65–75% VMA)', minPct: 65, maxPct: 75 },
-    Z3:   { label: 'Z3 · Tempo (75–85% VMA)', minPct: 75, maxPct: 85 },
-    Z4:   { label: 'Z4 · Seuil (85–92% VMA)', minPct: 85, maxPct: 92 },
-    Z5:   { label: 'Z5 · VMA (92–105% VMA)', minPct: 92, maxPct: 105 },
-    Z6:   { label: 'Z6 · Sprint (>105% VMA)', minPct: 105, maxPct: 130 },
-    NONE: { label: 'Allure libre', minPct: 0, maxPct: 0 }
+    Z1:   { label: 'Z1 · Récup (<65% VMA)', minPct: 50, maxPct: 65, color: '#38BDF8', h: 32 },
+    Z2:   { label: 'Z2 · Cardio (65–75% VMA)', minPct: 65, maxPct: 75, color: '#22C55E', h: 48 },
+    Z3:   { label: 'Z3 · Tempo (75–85% VMA)', minPct: 75, maxPct: 85, color: '#EAB308', h: 64 },
+    Z4:   { label: 'Z4 · Seuil (85–92% VMA)', minPct: 85, maxPct: 92, color: '#F97316', h: 80 },
+    Z5:   { label: 'Z5 · VMA (92–105% VMA)', minPct: 92, maxPct: 105, color: '#EF4444', h: 94 },
+    Z6:   { label: 'Z6 · Sprint (>105% VMA)', minPct: 105, maxPct: 130, color: '#D946EF', h: 100 },
+    NONE: { label: 'Allure libre', minPct: 0, maxPct: 0, color: '#94A3B8', h: 44 }
   };
 
+  const PRO_TEMPLATES = [
+    {
+      id: 'club_complete_2h',
+      name: 'Séance Club Complète',
+      subtitle: 'Cardio → Seuil VMA → Récup → PPG sur place',
+      category: 'complet',
+      dominantZone: 'Z4',
+      defaultObjectiveType: 'free',
+      blocks: [
+        { category: 'warmup', title: 'Échauffement cardio progressif', durationMin: 20, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Départ souple en aisance respiratoire, puis gammes et éducatifs.' },
+        { category: 'run_zone', title: 'Corps de séance Zone VMA', durationMin: 40, targetZone: 'Z4', targetGroup: 'ALL', instructions: 'Allure soutenue calibrée sur ta VMA, posture haute et relâchée.' },
+        { category: 'recovery', title: 'Récupération active', durationMin: 15, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Trot lent, respiration profonde et hydratation.' },
+        { category: 'strength', title: 'PPG & Gainage fin de séance', durationMin: 20, targetZone: 'NONE', targetGroup: 'ALL', instructions: 'Sur place : gainage 3×45s, squats, fentes et étirements doux.' }
+      ]
+    },
+    {
+      id: 'vma_3030',
+      name: 'VMA Courte 10×30/30',
+      subtitle: 'Développement VO2max · classique piste ou nature',
+      category: 'vma',
+      dominantZone: 'Z5',
+      defaultObjectiveType: 'vmaZone',
+      defaultObjectiveValue: 'Z5',
+      blocks: [
+        { category: 'warmup', title: 'Footing + gammes + 4 lignes droites', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Montée progressive du cardio, finir par 4 accélérations de 60 mètres.' },
+        { category: 'interval', title: '10× 30s VMA / 30s trot', durationMin: 10, targetZone: 'Z5', series: 10, effortSec: 30, recoverySec: 30, targetGroup: 'ALL', instructions: '30 secondes dynamiques à 100 % VMA sans sprinter, 30 secondes trot actif.' },
+        { category: 'stretching', title: 'Retour au calme', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Trot très lent puis relâchement des mollets et ischios.' }
+      ]
+    },
+    {
+      id: 'piste_8x400',
+      name: 'Piste 8×400 m VMA',
+      subtitle: 'Vitesse spécifique & régularité au tour',
+      category: 'vma',
+      dominantZone: 'Z5',
+      defaultObjectiveType: 'vmaZone',
+      defaultObjectiveValue: 'Z5',
+      blocks: [
+        { category: 'warmup', title: 'Échauffement piste + éducatifs', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: '10 min footing souple, montées de genoux, talons-fesses, 3 lignes droites.' },
+        { category: 'interval', title: '8× 400 m (récup 1 min)', durationMin: 20, targetZone: 'Z5', series: 8, effortSec: 90, recoverySec: 60, distanceM: 400, targetGroup: 'ALL', instructions: 'Reste régulier du 1er au 8e tour, garde de la fréquence dans le dernier 100 m.' },
+        { category: 'recovery', title: 'Récupération piste herbe', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Footing très léger sur la pelouse pour faire redescendre le cardio.' }
+      ]
+    },
+    {
+      id: 'pyramide_piste',
+      name: 'Pyramide VMA 200-400-600',
+      subtitle: 'Changement de rythme · mental & finition rapide',
+      category: 'vma',
+      dominantZone: 'Z5',
+      defaultObjectiveType: 'free',
+      blocks: [
+        { category: 'warmup', title: 'Échauffement progressif', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Mise en action progressive avec 4 accélérations.' },
+        { category: 'interval', title: 'Montée : 200m + 400m + 600m', durationMin: 11, targetZone: 'Z5', series: 3, effortSec: 120, recoverySec: 90, targetGroup: 'ALL', instructions: 'Contrôle ton allure sur le 600 m, récupère activement entre chaque palier.' },
+        { category: 'recovery', title: 'Pause hydrique & trot léger', durationMin: 4, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Bois une gorgée, secoue les jambes avant la descente.' },
+        { category: 'interval', title: 'Descente : 400m + 200m rapide', durationMin: 6, targetZone: 'Z6', series: 2, effortSec: 75, recoverySec: 90, targetGroup: 'ALL', instructions: 'Finition tonique avec foulée propre sur le dernier 200 m.' },
+        { category: 'stretching', title: 'Retour au calme', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Trot souple et respiration ventrale.' }
+      ]
+    },
+    {
+      id: 'seuil_2x12',
+      name: 'Seuil Lactique 2×12 min',
+      subtitle: 'Soutien d’allure 10 km / Semi-marathon',
+      category: 'seuil',
+      dominantZone: 'Z4',
+      defaultObjectiveType: 'vmaZone',
+      defaultObjectiveValue: 'Z4',
+      blocks: [
+        { category: 'warmup', title: 'Échauffement Z2', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Footing facile en aisance respiratoire.' },
+        { category: 'run_zone', title: '1er bloc Seuil Z4', durationMin: 12, targetZone: 'Z4', targetGroup: 'ALL', instructions: 'Trouve ton rythme dès la 1re minute, reste fluide.' },
+        { category: 'recovery', title: 'Récupération active', durationMin: 3, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Trot souple, bois un peu avant le 2e bloc.' },
+        { category: 'run_zone', title: '2e bloc Seuil Z4', durationMin: 12, targetZone: 'Z4', targetGroup: 'ALL', instructions: 'Maintiens la même allure cible que sur le 1er bloc.' },
+        { category: 'recovery', title: 'Retour au calme', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Relâchement complet en footing très lent.' }
+      ]
+    },
+    {
+      id: 'allure_10k_3x2000',
+      name: 'Spécifique 10 km · 3×2000 m',
+      subtitle: 'Allure compétition & gestion de la fatigue',
+      category: 'seuil',
+      dominantZone: 'Z4',
+      defaultObjectiveType: 'distance',
+      defaultObjectiveValue: '10',
+      blocks: [
+        { category: 'warmup', title: 'Échauffement progressif', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: '15 min faciles pour préparer les jambes à l’allure 10 km.' },
+        { category: 'interval', title: '3× 2000 m allure 10 km', durationMin: 30, targetZone: 'Z4', series: 3, effortSec: 480, recoverySec: 120, distanceM: 2000, targetGroup: 'ALL', instructions: 'Allure régulière à 88–92 % VMA, 2 minutes de trot entre chaque 2000 m.' },
+        { category: 'recovery', title: 'Retour au calme', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Décrassage doux et hydratation.' }
+      ]
+    },
+    {
+      id: 'trail_cotes_10x45',
+      name: 'Côtes Puissance Trail',
+      subtitle: '10×45s en bosse · force spécifique & pied actif',
+      category: 'trail',
+      dominantZone: 'Z5',
+      defaultObjectiveType: 'elevation',
+      defaultObjectiveValue: '350',
+      blocks: [
+        { category: 'warmup', title: 'Approche sentier en Z2', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Rejoins le pied de la bosse en endurance fondamentale.' },
+        { category: 'hills', title: '10× 45s Côte dynamique / Descente trot', durationMin: 20, targetZone: 'Z5', series: 10, effortSec: 45, recoverySec: 75, targetGroup: 'ALL', instructions: 'Foulée courte et fréquente en montée, bras actifs, descente souple en récup.' },
+        { category: 'recovery', title: 'Retour sentier souple', durationMin: 12, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Travail de relâchement en descente et retour au calme.' }
+      ]
+    },
+    {
+      id: 'fartlek_nature',
+      name: 'Fartlek Nature 45 min',
+      subtitle: 'Jeu d’allures sur parcours varié ou forêt',
+      category: 'trail',
+      dominantZone: 'Z4',
+      defaultObjectiveType: 'time',
+      defaultObjectiveValue: '45',
+      blocks: [
+        { category: 'warmup', title: 'Mise en route nature', durationMin: 12, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Allure confortable pour lire le terrain.' },
+        { category: 'interval', title: '10× 1 min rapide / 1 min cool', durationMin: 20, targetZone: 'Z4', series: 10, effortSec: 60, recoverySec: 60, targetGroup: 'ALL', instructions: 'Accélère franchement sur 1 minute quelle que soit la pente, récupère 1 minute active.' },
+        { category: 'recovery', title: 'Retour au calme', durationMin: 13, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Finis en endurance souple avec le groupe regroupé.' }
+      ]
+    },
+    {
+      id: 'sortie_longue_ppg',
+      name: 'Sortie Progressive + PPG',
+      subtitle: 'Endurance Z2 → Tempo Z3 → Renfo collectif',
+      category: 'complet',
+      dominantZone: 'Z3',
+      defaultObjectiveType: 'free',
+      blocks: [
+        { category: 'run_zone', title: 'Endurance fondamentale Z2', durationMin: 35, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Aisance respiratoire totale, parle facilement avec le groupe.' },
+        { category: 'run_zone', title: 'Finish Tempo Marathon Z3', durationMin: 20, targetZone: 'Z3', targetGroup: 'ALL', instructions: 'Accélération progressive maîtrisée sur la fin de sortie.' },
+        { category: 'strength', title: 'Renfo & Gainage collectif', durationMin: 15, targetZone: 'NONE', targetGroup: 'ALL', instructions: 'Sur place : 3 tours chaise, gainage latéral, fentes marchées et étirements.' }
+      ]
+    },
+    {
+      id: 'reprise_sante',
+      name: 'Reprise & Santé · Alterné',
+      subtitle: 'Groupe loisir / reprise progressive sans pression',
+      category: 'reprise',
+      dominantZone: 'Z2',
+      defaultObjectiveType: 'free',
+      blocks: [
+        { category: 'warmup', title: 'Marche active & mobilité', durationMin: 8, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Mobilisation chevilles, hanches et marche dynamique.' },
+        { category: 'interval', title: '6× 3 min footing doux / 1 min marche', durationMin: 24, targetZone: 'Z2', series: 6, effortSec: 180, recoverySec: 60, targetGroup: 'ALL', instructions: 'Ne cherche pas la vitesse : cours en gardant toujours du souffle.' },
+        { category: 'stretching', title: 'Étirements & respiration', durationMin: 8, targetZone: 'NONE', targetGroup: 'ALL', instructions: 'Sur place : étirements doux et retour au calme collectif.' }
+      ]
+    }
+  ];
+
   const PRESETS = {
-    seance_2h: [
-      { category: 'warmup', title: 'Échauffement cardio progressif', durationMin: 20, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Départ souple en aisance respiratoire, cadence régulière.' },
-      { category: 'run_zone', title: 'Bloc course endurance / seuil VMA', durationMin: 40, targetZone: 'Z4', targetGroup: 'ALL', instructions: 'Maintenez votre zone cible VMA sans vous mettre dans le rouge.' },
-      { category: 'recovery', title: 'Récupération active', durationMin: 15, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Trot très lent, respiration profonde et hydratation.' },
-      { category: 'strength', title: 'Renforcement musculaire fin de séance', durationMin: 20, targetZone: 'NONE', targetGroup: 'ALL', instructions: 'Sur place : gainage planche 3×45s, squats, fentes et étirements.' }
-    ],
-    vma_3030: [
-      { category: 'warmup', title: 'Échauffement footing + gammes', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Footing léger puis quelques accélérations progressives.' },
-      { category: 'interval', title: 'Fractionné 10×30/30 VMA', durationMin: 10, targetZone: 'Z5', series: 10, effortSec: 30, recoverySec: 30, targetGroup: 'ALL', instructions: '30 secondes dynamiques à 100% VMA, 30 secondes trot lent.' },
-      { category: 'stretching', title: 'Retour au calme', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Marche et étirements doux des mollets et ischios.' }
-    ],
-    seuil: [
-      { category: 'warmup', title: 'Échauffement Z2', durationMin: 15, targetZone: 'Z2', targetGroup: 'ALL', instructions: 'Mise en route tranquille.' },
-      { category: 'run_zone', title: 'Bloc Seuil continu', durationMin: 25, targetZone: 'Z4', targetGroup: 'ALL', instructions: 'Allure soutenue et régulière, respiration contrôlée.' },
-      { category: 'recovery', title: 'Récupération active', durationMin: 10, targetZone: 'Z1', targetGroup: 'ALL', instructions: 'Relâchez les bras et récupérez.' }
-    ],
+    seance_2h: PRO_TEMPLATES[0].blocks,
+    vma_3030: PRO_TEMPLATES[1].blocks,
+    seuil: PRO_TEMPLATES[4].blocks,
     libre: []
   };
+
+  const WEB_FAV_KEY = 'rc_coach_web_favorites_v1';
+  let activeTemplateCategory = 'all';
+  let activeTemplateId = PRO_TEMPLATES[0].id;
+  let activeWorkoutTitle = PRO_TEMPLATES[0].name;
+  let customFavorites = [];
 
   // ─── État du Cockpit PC ───
   let ctx = {
@@ -133,10 +271,306 @@
     while (el.children.length > 4) el.removeChild(el.lastChild);
   }
 
+  // ─── Bibliothèque 10 Séances Types Pro, Timeline Graphique & Favoris PC ───
+  function loadWebFavorites() {
+    try {
+      const raw = localStorage.getItem(WEB_FAV_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      customFavorites = Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      customFavorites = [];
+    }
+    if ($('proFavCount')) $('proFavCount').textContent = String(customFavorites.length);
+  }
+
+  function saveWebFavorites() {
+    try {
+      localStorage.setItem(WEB_FAV_KEY, JSON.stringify(customFavorites.slice(0, 20)));
+    } catch (_) {}
+    if ($('proFavCount')) $('proFavCount').textContent = String(customFavorites.length);
+  }
+
+  function isIntervalBlock(b) {
+    return b && (b.category === 'interval' || b.category === 'hills');
+  }
+
+  function blockDurationSec(b) {
+    if (!b) return 60;
+    if (isIntervalBlock(b) && b.series > 0 && ((b.effortSec || 0) + (b.recoverySec || 0) > 0)) {
+      return b.series * ((b.effortSec || 30) + (b.recoverySec || 30));
+    }
+    return Math.max(1, Number(b.durationMin) || 15) * 60;
+  }
+
+  function blockVisualStyle(b) {
+    if (!b) return { color: '#94A3B8', h: 44 };
+    if (b.category === 'strength') return { color: '#A855F7', h: 52 };
+    if (b.category === 'stretching') return { color: '#06B6D4', h: 28 };
+    if (b.category === 'hills') return { color: '#F59E0B', h: 88 };
+    const zm = ZONE_META[b.targetZone || 'NONE'] || ZONE_META.NONE;
+    return { color: zm.color, h: zm.h };
+  }
+
+  function formatDurationMinShort(totalMin) {
+    if (!totalMin || totalMin <= 0) return 'Libre';
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h === 0) return `${m} min`;
+    if (m === 0) return `${h}h`;
+    return `${h}h${String(m).padStart(2, '0')}`;
+  }
+
+  function computeWorkoutStats(blocks) {
+    const arr = Array.isArray(blocks) ? blocks : [];
+    let totalSec = 0;
+    let load = 0;
+    arr.forEach((b) => {
+      const sec = blockDurationSec(b);
+      totalSec += sec;
+      const st = blockVisualStyle(b);
+      load += (sec / 60) * ((st.h / 100) * 1.45);
+    });
+    return {
+      totalMin: Math.ceil(totalSec / 60),
+      loadScore: Math.round(load)
+    };
+  }
+
+  function buildTimelineHtml(blocks, isMini) {
+    const arr = Array.isArray(blocks) ? blocks : [];
+    if (arr.length === 0) {
+      return '<div class="pro-timeline-empty">Séance libre · Choisissez un modèle ci-dessus ou ajoutez des blocs</div>';
+    }
+    const totalSec = arr.reduce((acc, b) => acc + Math.max(60, blockDurationSec(b)), 0) || 1;
+    return arr.map((b) => {
+      const sec = Math.max(60, blockDurationSec(b));
+      const pct = Math.max(8, Math.round((sec / totalSec) * 100));
+      const st = blockVisualStyle(b);
+      if (isIntervalBlock(b)) {
+        const teeth = Math.max(3, Math.min(8, Number(b.series) || 6));
+        const teethHtml = Array.from({ length: teeth }).map(() =>
+          `<span class="pro-tl-tooth" style="background:linear-gradient(180deg, ${st.color}, ${st.color}44);border:1px solid ${st.color}"></span>`
+        ).join('');
+        return `<div class="pro-tl-seg" style="flex:${pct} 1 0" title="${esc(b.title)}"><div class="pro-tl-teeth" style="height:${st.h}%">${teethHtml}</div></div>`;
+      }
+      return `<div class="pro-tl-seg" style="flex:${pct} 1 0" title="${esc(b.title)}"><div class="pro-tl-bar" style="height:${st.h}%;background:linear-gradient(180deg, ${st.color}dd, ${st.color}44);border-color:${st.color}"></div></div>`;
+    }).join('');
+  }
+
+  function renderProfileSummary() {
+    const stats = computeWorkoutStats(blockQueue);
+    if ($('proWorkoutTitle')) $('proWorkoutTitle').textContent = activeWorkoutTitle || 'Séance personnalisée';
+    if ($('proStatDuration')) $('proStatDuration').textContent = formatDurationMinShort(stats.totalMin);
+    if ($('proStatBlocks')) $('proStatBlocks').textContent = `${blockQueue.length} bloc${blockQueue.length > 1 ? 's' : ''}`;
+    if ($('proStatLoad')) $('proStatLoad').textContent = blockQueue.length ? `${stats.loadScore} pts` : '—';
+    if ($('proTimelineChart')) $('proTimelineChart').innerHTML = buildTimelineHtml(blockQueue, false);
+  }
+
+  function syncObjectiveInputUi() {
+    const sel = $('cockpitObjectiveType');
+    const inp = $('cockpitObjectiveValue');
+    if (!sel || !inp) return;
+    const t = sel.value || 'free';
+    if (t === 'free') {
+      inp.style.display = 'none';
+      return;
+    }
+    inp.style.display = 'inline-block';
+    const hints = {
+      vmaZone: { ph: 'Ex : Z4', def: 'Z4' },
+      distance: { ph: 'Distance (km) ex: 10', def: '10' },
+      time: { ph: 'Durée (min) ex: 45', def: '45' },
+      elevation: { ph: 'D+ (m) ex: 350', def: '350' },
+      pace: { ph: 'Allure ex: 4:30', def: '4:30' }
+    };
+    const cfg = hints[t] || { ph: 'Valeur', def: '' };
+    inp.placeholder = cfg.ph;
+    if (!inp.value) inp.value = cfg.def;
+  }
+
+  if ($('cockpitObjectiveType')) {
+    $('cockpitObjectiveType').addEventListener('change', () => {
+      if ($('cockpitObjectiveValue')) $('cockpitObjectiveValue').value = '';
+      syncObjectiveInputUi();
+    });
+  }
+
+  function readSelectedObjective() {
+    const t = ($('cockpitObjectiveType') && $('cockpitObjectiveType').value) || 'free';
+    const raw = ($('cockpitObjectiveValue') && $('cockpitObjectiveValue').value || '').trim();
+    if (t === 'distance') {
+      return { type: 'distance', distanceKm: Math.max(1, parseFloat(raw.replace(',', '.')) || 10) };
+    }
+    if (t === 'time') {
+      return { type: 'time', durationSeconds: Math.max(5, parseInt(raw, 10) || 45) * 60 };
+    }
+    if (t === 'elevation') {
+      return { type: 'elevation', elevationGainM: Math.max(50, parseInt(raw, 10) || 350) };
+    }
+    if (t === 'pace') {
+      return { type: 'pace', targetPace: raw || '4:30' };
+    }
+    if (t === 'vmaZone') {
+      const z = (raw || 'Z4').toUpperCase();
+      return { type: 'vmaZone', targetZone: ZONE_META[z] ? z : 'Z4' };
+    }
+    return { type: 'free' };
+  }
+
+  function setTemplateCategory(cat) {
+    activeTemplateCategory = cat || 'all';
+    document.querySelectorAll('#proTemplateFilters .pro-cat-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cat === activeTemplateCategory);
+    });
+    renderTemplatesGrid();
+  }
+
+  function applyProTemplate(tpl, silent) {
+    if (!tpl) return;
+    activeTemplateId = tpl.id;
+    activeWorkoutTitle = tpl.name;
+    blockQueue = (tpl.blocks || []).map((b) => ({ id: makeId(), ...b }));
+    if ($('cockpitObjectiveType')) {
+      $('cockpitObjectiveType').value = tpl.defaultObjectiveType || 'free';
+      if ($('cockpitObjectiveValue')) {
+        $('cockpitObjectiveValue').value = tpl.defaultObjectiveValue || '';
+      }
+      syncObjectiveInputUi();
+    }
+    renderTemplatesGrid();
+    renderBlockQueue();
+    renderLiveBlocksRow();
+    if (!silent) {
+      showToast(`Séance « ${tpl.name} » chargée (${blockQueue.length} blocs).`);
+    }
+  }
+
+  function renderTemplatesGrid() {
+    const grid = $('proTemplatesGrid');
+    if (!grid) return;
+    const list = activeTemplateCategory === 'favorites'
+      ? customFavorites
+      : (activeTemplateCategory === 'all'
+        ? PRO_TEMPLATES
+        : PRO_TEMPLATES.filter((t) => t.category === activeTemplateCategory));
+
+    if (list.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;padding:14px">Aucun favori enregistré. Composez une séance ci-dessous puis cliquez sur « ★ Enregistrer en favori ».</div>';
+      return;
+    }
+
+    grid.innerHTML = '';
+    list.forEach((tpl) => {
+      const stats = computeWorkoutStats(tpl.blocks);
+      const z = ZONE_META[tpl.dominantZone || 'NONE'] || ZONE_META.NONE;
+      const card = document.createElement('div');
+      card.className = 'pro-tpl-card' + (activeTemplateId === tpl.id ? ' is-selected' : '');
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.innerHTML = `
+        <div class="pro-tpl-top">
+          <span class="pro-tpl-zone" style="background:${z.color}22;color:${z.color}">${esc(tpl.dominantZone || 'PRO')}</span>
+          <span>${esc(formatDurationMinShort(stats.totalMin))}</span>
+          <span class="pro-tpl-meta-right">
+            <span>${(tpl.blocks || []).length} blocs</span>
+            ${tpl.isFavorite ? '<button type="button" class="pro-tpl-del" title="Supprimer ce favori">✕</button>' : ''}
+          </span>
+        </div>
+        <div class="pro-tpl-name">${esc(tpl.name)}</div>
+        <div class="pro-tpl-sub">${esc(tpl.subtitle || '')}</div>
+        <div class="pro-timeline-chart is-mini">${buildTimelineHtml(tpl.blocks, true)}</div>
+      `;
+      card.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('.pro-tpl-del')) {
+          e.stopPropagation();
+          customFavorites = customFavorites.filter((f) => f.id !== tpl.id);
+          saveWebFavorites();
+          renderTemplatesGrid();
+          showToast('Favori supprimé.');
+          return;
+        }
+        applyProTemplate(tpl, false);
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          applyProTemplate(tpl, false);
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function saveCurrentAsFavorite() {
+    if (blockQueue.length === 0) {
+      showToast('Ajoutez au moins un bloc avant d\'enregistrer un favori.', true);
+      return;
+    }
+    const name = window.prompt('Nom de votre séance favorite :', activeWorkoutTitle || 'Ma séance club');
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim().slice(0, 60);
+    const stats = computeWorkoutStats(blockQueue);
+    const fav = {
+      id: 'fav_' + Date.now(),
+      name: cleanName,
+      subtitle: `${blockQueue.length} blocs · ${formatDurationMinShort(stats.totalMin)}`,
+      category: 'favorites',
+      dominantZone: (blockQueue.find((b) => b.targetZone && b.targetZone !== 'NONE') || {}).targetZone || 'Z3',
+      defaultObjectiveType: ($('cockpitObjectiveType') && $('cockpitObjectiveType').value) || 'free',
+      defaultObjectiveValue: ($('cockpitObjectiveValue') && $('cockpitObjectiveValue').value) || '',
+      blocks: blockQueue.map(({ id, ...rest }) => ({ ...rest })),
+      isFavorite: true
+    };
+    customFavorites.unshift(fav);
+    saveWebFavorites();
+    activeWorkoutTitle = cleanName;
+    activeTemplateId = fav.id;
+    renderProfileSummary();
+    renderTemplatesGrid();
+    showToast(`« ${cleanName} » enregistré dans vos favoris !`);
+  }
+
+  function applyIntervalShortcut(key) {
+    const map = {
+      '3030': { cat: 'interval', title: '10× 30s VMA / 30s trot', s: 10, e: 30, r: 30, z: 'Z5' },
+      '4515': { cat: 'interval', title: '12× 45s / 15s VMA', s: 12, e: 45, r: 15, z: 'Z5' },
+      '400m': { cat: 'interval', title: '8× 400 m piste', s: 8, e: 90, r: 60, z: 'Z5' },
+      '1000m': { cat: 'interval', title: '5× 1000 m allure 10 km', s: 5, e: 240, r: 90, z: 'Z4' },
+      cotes:  { cat: 'hills', title: '10× 45s Côte / Descente trot', s: 10, e: 45, r: 75, z: 'Z5' }
+    };
+    const p = map[key];
+    if (!p) return;
+    if ($('blkCategory')) $('blkCategory').value = p.cat;
+    syncBlockBuilderFields();
+    if ($('blkTitle')) $('blkTitle').value = p.title;
+    if ($('blkSeries')) $('blkSeries').value = String(p.s);
+    if ($('blkEffortSec')) $('blkEffortSec').value = String(p.e);
+    if ($('blkRecoverySec')) $('blkRecoverySec').value = String(p.r);
+    if ($('blkZone')) $('blkZone').value = p.z;
+  }
+
   // ─── File de blocs & Presets ───
   function loadBlockPreset(presetKey) {
+    if (presetKey === 'libre') {
+      activeTemplateId = null;
+      activeWorkoutTitle = 'Séance libre';
+      blockQueue = [];
+      if ($('cockpitObjectiveType')) $('cockpitObjectiveType').value = 'free';
+      syncObjectiveInputUi();
+      renderTemplatesGrid();
+      renderBlockQueue();
+      renderLiveBlocksRow();
+      showToast('Séance libre sélectionnée.');
+      return;
+    }
+    const found = PRO_TEMPLATES.find((t) => t.id === presetKey);
+    if (found) {
+      applyProTemplate(found, false);
+      return;
+    }
     const src = PRESETS[presetKey] || [];
     blockQueue = src.map((b) => ({ id: makeId(), ...b }));
+    activeWorkoutTitle = 'Séance préparée';
     renderBlockQueue();
     renderLiveBlocksRow();
     showToast(blockQueue.length ? `Modèle chargé (${blockQueue.length} blocs).` : 'Séance libre sélectionnée.');
@@ -144,14 +578,16 @@
 
   function blockSummaryLine(b) {
     const parts = [];
-    if (b.category === 'interval') {
-      parts.push(`${b.series || 10}×${b.effortSec || 30}s/${b.recoverySec || 30}s`);
+    if (isIntervalBlock(b)) {
+      parts.push(b.distanceM > 0
+        ? `${b.series || 8}×${b.distanceM}m (r:${b.recoverySec || 60}s)`
+        : `${b.series || 10}×${b.effortSec || 30}s/${b.recoverySec || 30}s`);
     } else {
       parts.push(`${b.durationMin || 20} min`);
     }
     if (b.targetZone && b.targetZone !== 'NONE' && ZONE_META[b.targetZone]) {
       parts.push(ZONE_META[b.targetZone].label);
-    } else if (b.category === 'strength') {
+    } else if (b.category === 'strength' || b.category === 'stretching') {
       parts.push('Sur place · sans contrainte GPS');
     }
     if (b.targetGroup && b.targetGroup !== 'ALL') {
@@ -164,9 +600,10 @@
     const container = $('cockpitQueueList');
     const countEl = $('cockpitQueueCount');
     if (countEl) countEl.textContent = String(blockQueue.length);
+    renderProfileSummary();
     if (!container) return;
     if (blockQueue.length === 0) {
-      container.innerHTML = '<div class="empty-state" style="padding:14px">Aucun bloc préparé (séance libre). Choisissez un modèle 1 clic ou ajoutez vos propres blocs (Cardio, Zone VMA, Fractionné, Renfo…).</div>';
+      container.innerHTML = '<div class="empty-state" style="padding:14px">Aucun bloc préparé (séance libre). Choisissez une séance type ci-dessus ou ajoutez vos propres blocs (Cardio, Zone VMA, Fractionné, Côtes, Renfo…).</div>';
       return;
     }
     container.innerHTML = '';
@@ -179,11 +616,38 @@
           <span class="block-cat-tag cat-${esc(b.category)}">${idx + 1}. ${cat.icon} ${esc(cat.label)}</span>
           <strong>${esc(b.title)}</strong>
           <span style="color:var(--text-2);font-size:0.82rem">${esc(blockSummaryLine(b))}</span>
+          ${b.instructions ? `<span style="color:var(--muted);font-size:0.76rem;display:block;margin-top:2px">💬 ${esc(b.instructions)}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-danger btn-xs" data-remove-block="${esc(b.id)}">Retirer</button>
+        <div class="queue-block-actions">
+          ${idx > 0 ? '<button type="button" class="btn btn-outline btn-xs" data-move-up title="Monter">↑</button>' : ''}
+          ${idx < blockQueue.length - 1 ? '<button type="button" class="btn btn-outline btn-xs" data-move-down title="Descendre">↓</button>' : ''}
+          <button type="button" class="btn btn-danger btn-xs" data-remove-block="${esc(b.id)}">Retirer</button>
+        </div>
       `;
+      const upBtn = item.querySelector('[data-move-up]');
+      if (upBtn) {
+        upBtn.addEventListener('click', () => {
+          const tmp = blockQueue[idx - 1];
+          blockQueue[idx - 1] = blockQueue[idx];
+          blockQueue[idx] = tmp;
+          renderBlockQueue();
+          renderLiveBlocksRow();
+        });
+      }
+      const downBtn = item.querySelector('[data-move-down]');
+      if (downBtn) {
+        downBtn.addEventListener('click', () => {
+          const tmp = blockQueue[idx + 1];
+          blockQueue[idx + 1] = blockQueue[idx];
+          blockQueue[idx] = tmp;
+          renderBlockQueue();
+          renderLiveBlocksRow();
+        });
+      }
       item.querySelector('[data-remove-block]').addEventListener('click', () => {
         blockQueue = blockQueue.filter((x) => x.id !== b.id);
+        activeTemplateId = null;
+        renderTemplatesGrid();
         renderBlockQueue();
         renderLiveBlocksRow();
       });
@@ -203,7 +667,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hot-block-btn' + (activeId === b.id ? ' is-current' : '');
-      const dur = b.category === 'interval'
+      const dur = isIntervalBlock(b)
         ? `${b.series || 10}×${b.effortSec || 30}/${b.recoverySec || 30}`
         : `${b.durationMin || 20}m`;
       const zTag = b.targetZone && b.targetZone !== 'NONE' ? ` · ${b.targetZone}` : '';
@@ -222,13 +686,14 @@
 
   function syncBlockBuilderFields() {
     const cat = $('blkCategory') ? $('blkCategory').value : 'run_zone';
-    const isInterval = cat === 'interval';
+    const isInterval = cat === 'interval' || cat === 'hills';
     const isStationary = cat === 'strength' || cat === 'stretching';
     if ($('blkIntervalsRow')) $('blkIntervalsRow').style.display = isInterval ? 'grid' : 'none';
+    if ($('blkQuickShortcuts')) $('blkQuickShortcuts').style.display = isInterval ? 'flex' : 'none';
     if ($('blkZoneWrap')) $('blkZoneWrap').style.display = isStationary ? 'none' : 'block';
     if (isStationary && $('blkZone')) $('blkZone').value = 'NONE';
     if (!isStationary && $('blkZone') && $('blkZone').value === 'NONE') {
-      $('blkZone').value = cat === 'warmup' ? 'Z2' : (cat === 'recovery' ? 'Z1' : (cat === 'interval' ? 'Z5' : 'Z4'));
+      $('blkZone').value = cat === 'warmup' ? 'Z2' : (cat === 'recovery' ? 'Z1' : (isInterval ? 'Z5' : 'Z4'));
     }
   }
 
@@ -252,7 +717,7 @@
       targetGroup,
       instructions
     };
-    if (category === 'interval') {
+    if (category === 'interval' || category === 'hills') {
       blk.series = Math.max(1, Math.min(60, parseInt($('blkSeries').value, 10) || 10));
       blk.effortSec = Math.max(5, Math.min(1200, parseInt($('blkEffortSec').value, 10) || 30));
       blk.recoverySec = Math.max(5, Math.min(600, parseInt($('blkRecoverySec').value, 10) || 30));
@@ -266,6 +731,8 @@
       e.preventDefault();
       const blk = readBlockForm();
       blockQueue.push(blk);
+      activeTemplateId = null;
+      renderTemplatesGrid();
       renderBlockQueue();
       renderLiveBlocksRow();
       closeModal('modalBlockBuilder');
@@ -277,6 +744,8 @@
   async function submitAndPushBlockNow() {
     const blk = readBlockForm();
     blockQueue.push(blk);
+    activeTemplateId = null;
+    renderTemplatesGrid();
     renderBlockQueue();
     renderLiveBlocksRow();
     closeModal('modalBlockBuilder');
@@ -286,21 +755,20 @@
 
   function blockToRtdbPayload(b, seqNum, startRunning) {
     const zm = ZONE_META[b.targetZone || 'NONE'] || ZONE_META.NONE;
-    const durationSec = b.category === 'interval'
-      ? ((b.series || 10) * ((b.effortSec || 30) + (b.recoverySec || 30)))
-      : ((b.durationMin || 20) * 60);
+    const isInt = isIntervalBlock(b);
+    const durationSec = blockDurationSec(b);
     return {
       seq: seqNum,
       blockId: b.id || makeId(),
-      category: b.category || 'run_zone',
+      category: b.category === 'hills' ? 'interval' : (b.category || 'run_zone'),
       title: String(b.title || 'Bloc').slice(0, 80),
       durationSec,
       targetZone: b.targetZone || 'NONE',
       vmaMinPct: zm.minPct,
       vmaMaxPct: zm.maxPct,
-      series: b.category === 'interval' ? (b.series || 10) : 1,
-      effortSec: b.category === 'interval' ? (b.effortSec || 30) : durationSec,
-      recoverySec: b.category === 'interval' ? (b.recoverySec || 30) : 0,
+      series: isInt ? (b.series || 10) : 1,
+      effortSec: isInt ? (b.effortSec || 30) : durationSec,
+      recoverySec: isInt ? (b.recoverySec || 30) : 0,
       targetGroup: b.targetGroup || 'ALL',
       instructions: String(b.instructions || '').slice(0, 160),
       startedAt: startRunning ? firebase.database.ServerValue.TIMESTAMP : 0
@@ -652,7 +1120,7 @@
       structureName: ctx.clubName || 'RunCrew',
       structureKind: ctx.structureKind || 'club',
       groupName: ctx.groupName || 'Groupe',
-      objective: { type: 'free' },
+      objective: readSelectedObjective(),
       program: { type: 'free', warmupSec: 0, cooldownSec: 0, series: 1, effortSec: 0, recoverySec: 0, distMeters: 0, targetSec: 0, durationSec: 0 }
     };
     if (firstBlock) payload.activeBlock = firstBlock;
@@ -1393,11 +1861,15 @@
     syncContext(newCtx) {
       ctx = { ...ctx, ...newCtx };
       rebuildGroupSelector();
-      if (blockQueue.length === 0) {
-        blockQueue = PRESETS.seance_2h.map((b) => ({ id: makeId(), ...b }));
+      loadWebFavorites();
+      if (blockQueue.length === 0 && activeTemplateId) {
+        applyProTemplate(PRO_TEMPLATES[0], true);
+      } else {
+        renderTemplatesGrid();
+        renderBlockQueue();
+        renderLiveBlocksRow();
       }
-      renderBlockQueue();
-      renderLiveBlocksRow();
+      syncObjectiveInputUi();
     },
     updateSessionCode(code) {
       ctx.sessionCode = code;
@@ -1415,6 +1887,9 @@
 
   B.registerActions({
     loadBlockPreset,
+    setTemplateCategory,
+    saveCurrentAsFavorite,
+    applyIntervalShortcut,
     openBlockBuilderModal,
     submitAndPushBlockNow,
     startCockpitSession,

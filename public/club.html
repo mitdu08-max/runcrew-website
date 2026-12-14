@@ -22,7 +22,7 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214h">
+  <link rel="stylesheet" href="/css/club.css?v=20261214k">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
   <!-- Firebase SDK Web (compat) : Auth, Firestore, Realtime DB, Storage & Functions -->
@@ -678,18 +678,59 @@
             <span class="cockpit-group-note">Vos sportifs saisissent ce code dans l'onglet <strong>Rejoindre</strong> de RunCrew.</span>
           </div>
 
-          <div class="cockpit-presets-bar">
-            <span class="cockpit-mini-label">Modèles rapides 1 clic :</span>
-            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="seance_2h">🔥 Séance complète 2h (Cardio → Zone VMA → Récup → Renfo)</button>
-            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="vma_3030">⚡ Séance VMA (Échauff. → 10×30/30 → Retour calme)</button>
-            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="seuil">🏃 Seuil progressif (Z2 → Z4 → Z1)</button>
-            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="libre">🔓 Séance libre</button>
+          <!-- Bibliothèque de 10 Séances Types Pro (identique à l'app mobile) + Favoris -->
+          <div class="pro-templates-section">
+            <div class="pro-templates-head">
+              <div class="pro-templates-title-wrap">
+                <span class="cockpit-mini-label">🏋️ Séances types Coach Pro (10 modèles + Favoris)</span>
+                <button type="button" class="btn-link-subtle" data-action="loadBlockPreset" data-arg="libre">Séance libre</button>
+              </div>
+              <div class="pro-cat-filters" id="proTemplateFilters" role="group" aria-label="Filtrer les séances types">
+                <button type="button" class="pro-cat-pill" data-cat="favorites" data-action="setTemplateCategory" data-arg="favorites">★ Favoris (<span id="proFavCount">0</span>)</button>
+                <button type="button" class="pro-cat-pill active" data-cat="all" data-action="setTemplateCategory" data-arg="all">Tout (10)</button>
+                <button type="button" class="pro-cat-pill" data-cat="vma" data-action="setTemplateCategory" data-arg="vma">VMA / Piste</button>
+                <button type="button" class="pro-cat-pill" data-cat="seuil" data-action="setTemplateCategory" data-arg="seuil">Seuil / Route</button>
+                <button type="button" class="pro-cat-pill" data-cat="trail" data-action="setTemplateCategory" data-arg="trail">Trail / Côtes</button>
+                <button type="button" class="pro-cat-pill" data-cat="complet" data-action="setTemplateCategory" data-arg="complet">Complet / Club</button>
+                <button type="button" class="pro-cat-pill" data-cat="reprise" data-action="setTemplateCategory" data-arg="reprise">Reprise / Santé</button>
+              </div>
+            </div>
+            <div id="proTemplatesGrid" class="pro-templates-grid"></div>
+          </div>
+
+          <!-- Profil visuel de la séance (Timeline barres d'intensité + Durée / Phases / Charge + Objectif principal) -->
+          <div class="pro-profile-card">
+            <div class="pro-profile-head">
+              <div>
+                <span class="pro-profile-eyebrow">PROFIL DE SÉANCE</span>
+                <h3 id="proWorkoutTitle">Séance Club Complète</h3>
+              </div>
+              <div class="pro-profile-stats">
+                <div class="pro-stat-pill"><span>Durée est.</span><strong id="proStatDuration">1h35</strong></div>
+                <div class="pro-stat-pill"><span>Phases</span><strong id="proStatBlocks">4 blocs</strong></div>
+                <div class="pro-stat-pill"><span>Charge RPE</span><strong id="proStatLoad">81 pts</strong></div>
+                <button type="button" class="btn btn-outline btn-xs pro-fav-btn" data-action="saveCurrentAsFavorite">★ Enregistrer en favori</button>
+              </div>
+            </div>
+            <div id="proTimelineChart" class="pro-timeline-chart" aria-label="Graphique d'intensité des blocs"></div>
+            <div class="pro-objective-row">
+              <span class="cockpit-mini-label">🎯 Objectif principal :</span>
+              <select id="cockpitObjectiveType" class="pro-obj-select">
+                <option value="free">Par blocs (Zones VMA perso)</option>
+                <option value="vmaZone">Zone VMA cible (Z1–Z6)</option>
+                <option value="distance">Distance cible (km)</option>
+                <option value="time">Durée cible (min)</option>
+                <option value="elevation">Dénivelé D+ (Trail / Côtes)</option>
+                <option value="pace">Allure cible (min/km)</option>
+              </select>
+              <input type="text" id="cockpitObjectiveValue" class="pro-obj-input" style="display:none" placeholder="Valeur">
+            </div>
           </div>
 
           <!-- File de blocs préparés -->
           <div class="cockpit-queue-box">
             <div class="cockpit-queue-head">
-              <h3>Blocs préparés (<span id="cockpitQueueCount">0</span>) — pilotables à chaud pendant la séance</h3>
+              <h3>Blocs préparés (<span id="cockpitQueueCount">0</span>) — réordonnables et pilotables à chaud</h3>
               <button type="button" class="btn btn-outline btn-xs" data-action="openBlockBuilderModal">+ Ajouter un bloc</button>
             </div>
             <div id="cockpitQueueList" class="cockpit-queue-list"></div>
@@ -1136,9 +1177,10 @@
           <select id="blkCategory" required>
             <option value="warmup">🔥 Échauffement / Cardio</option>
             <option value="run_zone" selected>🏃 Course en Zone VMA</option>
-            <option value="interval">⚡ Fractionné (séries effort / récup)</option>
+            <option value="interval">⚡ Fractionné piste / nature</option>
+            <option value="hills">⛰️ Côtes / Trail (D+)</option>
             <option value="recovery">🧘 Récupération active</option>
-            <option value="strength">💪 Renforcement musculaire (sur place)</option>
+            <option value="strength">💪 PPG / Renforcement musculaire (sur place)</option>
             <option value="stretching">🤸 Étirements / Retour au calme</option>
           </select>
         </div>
@@ -1174,6 +1216,15 @@
             <option value="NONE">Libre / Sans contrainte allure</option>
           </select>
         </div>
+      </div>
+
+      <div class="pro-quick-shortcuts" id="blkQuickShortcuts" style="display:none">
+        <span>Raccourcis :</span>
+        <button type="button" class="btn btn-outline btn-xs" data-action="applyIntervalShortcut" data-arg="3030">10×30/30</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="applyIntervalShortcut" data-arg="4515">12×45/15</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="applyIntervalShortcut" data-arg="400m">8×400 m</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="applyIntervalShortcut" data-arg="1000m">5×1000 m</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="applyIntervalShortcut" data-arg="cotes">10×45s Côtes</button>
       </div>
 
       <div class="form-grid-3" id="blkIntervalsRow" style="display:none">
@@ -1259,6 +1310,6 @@
 
 <script src="/js/site.js" defer></script>
 <script src="/js/club.js?v=20261214i" defer></script>
-<script src="/js/club-cockpit.js?v=20261214j" defer></script>
+<script src="/js/club-cockpit.js?v=20261214k" defer></script>
 </body>
 </html>
