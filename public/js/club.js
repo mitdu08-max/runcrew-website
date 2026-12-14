@@ -14,6 +14,9 @@ const firebaseConfig = {
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
+const rtdb = firebase.database ? firebase.database() : null;
+const storage = firebase.storage ? firebase.storage() : null;
+const functionsEu = firebase.app().functions ? firebase.app().functions('europe-west1') : null;
 
 // ─── Catalogue des 4 formules équilibrées ───
 const PLANS = {
@@ -78,6 +81,8 @@ function getPlan(planId) {
 // ─── État local ───
 let currentClub = null;
 let currentClubId = null;
+let currentRole = 'owner'; // 'owner' (Président / Coach solo) | 'coach' (Entraîneur assigné restreint)
+let currentCoachProfile = null;
 let coachesList = [];
 let sessionsList = [];
 let billingCycle = 'monthly';
@@ -384,20 +389,27 @@ $('regPlanSelect').addEventListener('change', () => {
 });
 $('regBillingCycle').addEventListener('change', updateRegPlanSummary);
 
-// ─── Onglets inscription / connexion ───
+// ─── Onglets inscription / connexion / accès entraîneur ───
 function showAuthTab(type) {
-  const login = type === 'login';
-  $('registerFormBox').style.display = login ? 'none' : 'block';
-  $('loginFormBox').style.display = login ? 'block' : 'none';
-  $('tabBtnRegister').classList.toggle('active', !login);
-  $('tabBtnLogin').classList.toggle('active', login);
+  const mode = (type === 'login' || type === 'coach') ? type : 'register';
+  $('registerFormBox').style.display = mode === 'register' ? 'block' : 'none';
+  $('loginFormBox').style.display = mode === 'login' ? 'block' : 'none';
+  if ($('coachAccessFormBox')) {
+    $('coachAccessFormBox').style.display = mode === 'coach' ? 'block' : 'none';
+  }
+  $('tabBtnRegister').classList.toggle('active', mode === 'register');
+  $('tabBtnLogin').classList.toggle('active', mode === 'login');
+  if ($('tabBtnCoachAccess')) {
+    $('tabBtnCoachAccess').classList.toggle('active', mode === 'coach');
+  }
 }
 
 function goToAuth(type) {
   showAuthTab(type);
   $('acces').scrollIntoView({ behavior: 'smooth', block: 'start' });
   setTimeout(() => {
-    const f = $(type === 'login' ? 'loginEmail' : 'regClubName');
+    const id = type === 'login' ? 'loginEmail' : (type === 'coach' ? 'coachSecretCodeInput' : 'regClubName');
+    const f = $(id);
     if (f) f.focus({ preventScroll: true });
   }, 450);
 }
@@ -406,8 +418,13 @@ function goToAuth(type) {
 auth.onAuthStateChanged(async (user) => {
   if (user) {
     const hasClub = await loadClubData(user.uid);
-    if (!hasClub) syncVisitorAuthBanner(user);
+    if (!hasClub) {
+      const hasCoach = await tryLoadAssignedCoachAccess();
+      if (!hasCoach) syncVisitorAuthBanner(user);
+    }
   } else {
+    currentRole = 'owner';
+    currentCoachProfile = null;
     syncVisitorAuthBanner(null);
     showVisitor();
   }
@@ -419,6 +436,21 @@ function syncVisitorAuthBanner(user) {
   const pwdField = $('regPasswordField');
   const pwdInput = $('regPassword');
   const emailInput = $('regEmail');
+
+  // Synchronise aussi le formulaire d'accès entraîneur
+  const coachBanner = $('coachAuthConnectedBanner');
+  const coachLoginBlock = $('coachAuthLoginBlock');
+  if (coachBanner && coachLoginBlock) {
+    if (user && user.email) {
+      $('coachAuthConnectedEmail').textContent = user.email;
+      coachBanner.style.display = 'flex';
+      coachLoginBlock.style.display = 'none';
+    } else {
+      coachBanner.style.display = 'none';
+      coachLoginBlock.style.display = 'block';
+    }
+  }
+
   if (!banner || !pwdField || !pwdInput || !emailInput) return;
 
   if (user && user.email) {
@@ -440,6 +472,133 @@ function syncVisitorAuthBanner(user) {
     pwdField.style.display = 'block';
     pwdInput.required = true;
   }
+}
+
+async function signInWithGoogleCoach() {
+  const errBox = $('coachAccessErrorBox');
+  hideError(errBox);
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await auth.signInWithPopup(provider);
+    syncVisitorAuthBanner(cred.user);
+    const hasCoach = await tryLoadAssignedCoachAccess();
+    if (!hasCoach) {
+      showToast('Connecté ! Saisissez maintenant votre code confidentiel Coach.');
+      if ($('coachSecretCodeInput')) $('coachSecretCodeInput').focus();
+    }
+  } catch (err) {
+    if (err && (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) return;
+    if (err && err.code === 'auth/unauthorized-domain') {
+      showError(errBox, "La connexion Google n'est pas autorisée sur ce domaine. Saisissez votre e-mail et mot de passe RunCrew.");
+      return;
+    }
+    showError(errBox, authMessage(err));
+  }
+}
+
+async function tryLoadAssignedCoachAccess() {
+  if (!functionsEu || !auth.currentUser) return false;
+  try {
+    const fn = functionsEu.httpsCallable('refreshCoachAccess');
+    const res = await fn({});
+    const data = res && res.data ? res.data : null;
+    if (data && data.active === true && data.profile) {
+      openAssignedCoachDashboard(data.profile, Array.isArray(data.sessions) ? data.sessions : []);
+      return true;
+    }
+  } catch (err) {
+    console.warn('[COACH_PORTAL] refreshCoachAccess ignoré:', err && err.message);
+  }
+  return false;
+}
+
+function openAssignedCoachDashboard(profile, sessions) {
+  currentRole = 'coach';
+  currentCoachProfile = profile;
+  currentClubId = profile.clubId;
+  currentClub = {
+    clubName: profile.clubName,
+    planId: profile.planId,
+    structureKind: profile.structureKind,
+    accentColor: profile.accentColor || '#FF5500',
+    logoDataUrl: profile.logoDataUrl || '',
+    clubCode: profile.sessionCode || profile.clubCode || '',
+    city: profile.city || '',
+    contactName: profile.coachName || 'Entraîneur',
+    groupName: profile.groupName || 'Mon groupe',
+    maxLiveRunners: profile.maxLiveRunners || 50,
+    maxMembers: profile.maxMembers || 50,
+    billingCycle: 'monthly',
+    subscriptionStatus: 'active'
+  };
+  sessionsList = Array.isArray(sessions) ? sessions : [];
+  renderDashboard();
+  renderSessionsList();
+  // Pré-remplit le sélecteur d'entraîneur dans la modale Planning
+  const sel = $('sessionCoachSelect');
+  if (sel) {
+    sel.innerHTML = `<option value="${esc(profile.coachName || 'Coach')}">${esc(profile.coachName || 'Coach')} (${esc(profile.groupName || 'Mon groupe')})</option>`;
+  }
+  switchDashTab('cockpit');
+}
+
+if ($('coachCodeLoginForm')) {
+  $('coachCodeLoginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = $('coachAccessErrorBox');
+    hideError(errBox);
+    const secret = ($('coachSecretCodeInput').value || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (secret.length < 6) {
+      showError(errBox, 'Saisissez votre code confidentiel Coach (6 à 20 caractères).');
+      return;
+    }
+
+    const btn = $('coachSecretSubmitBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Vérification du code…';
+    try {
+      if (!auth.currentUser) {
+        const email = ($('coachLoginEmail').value || '').trim().toLowerCase();
+        const password = $('coachLoginPassword').value || '';
+        if (!email || !password) {
+          throw new Error("Connectez-vous d'abord avec Google ou votre e-mail + mot de passe RunCrew.");
+        }
+        try {
+          await auth.signInWithEmailAndPassword(email, password);
+        } catch (signInErr) {
+          if (signInErr && (signInErr.code === 'auth/user-not-found' || signInErr.code === 'auth/invalid-credential')) {
+            throw new Error("Compte introuvable ou mot de passe incorrect. Utilisez votre compte RunCrew ou Google.");
+          }
+          throw signInErr;
+        }
+      }
+      if (!functionsEu) throw new Error('Service Cloud Functions indisponible.');
+      const fn = functionsEu.httpsCallable('activateCoachCode');
+      const res = await fn({ code: secret });
+      const data = res && res.data ? res.data : {};
+      if (!data.success || !data.profile) {
+        throw new Error(data.error || 'Code confidentiel invalide ou révoqué.');
+      }
+      if (data.profile.role === 'owner') {
+        // Le responsable a saisi son code admin : on vérifie s'il est propriétaire
+        const hasClub = await loadClubData(auth.currentUser.uid);
+        if (hasClub) {
+          showToast('Espace Club ouvert !');
+          return;
+        }
+      }
+      openAssignedCoachDashboard(data.profile, Array.isArray(data.sessions) ? data.sessions : []);
+      showToast(`Cockpit Entraîneur ouvert (${data.profile.clubName}) !`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      showError(errBox, err && err.message ? err.message : authMessage(err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
 }
 
 async function signInWithGoogleClub() {
@@ -521,6 +680,8 @@ async function loadClubData(uid) {
     }
 
     if (currentClub) {
+      currentRole = 'owner';
+      currentCoachProfile = null;
       // Garantit qu'un code confidentiel d'activation Coach existe même sur les comptes pilotes existants
       if (!currentClub.adminCoachCode) {
         const newSecret = generateCoachActivationCode();
@@ -543,10 +704,12 @@ async function loadClubData(uid) {
   }
 }
 
-// ─── Rendu du tableau de bord V2 ───
+// ─── Rendu du tableau de bord V2 (Président / Coach solo / Entraîneur assigné) ───
 function renderDashboard() {
+  const isAssignedCoach = currentRole === 'coach';
   $('visitorView').style.display = 'none';
   $('dashboardView').style.display = 'block';
+  $('dashboardView').dataset.role = isAssignedCoach ? 'coach' : 'owner';
   $('navVisitorLinks').style.display = 'none';
   $('navUserLinks').style.display = 'flex';
 
@@ -559,57 +722,86 @@ function renderDashboard() {
 
   document.documentElement.style.setProperty('--club-accent', accent);
 
-  $('navClubName').textContent = name;
+  $('navClubName').textContent = isAssignedCoach
+    ? `${name} · Entraîneur`
+    : name;
   $('dashClubNameTitle').textContent = name;
   renderAvatarEl($('dashAvatar'), logo, name, accent);
 
-  $('dashPlanBadge').textContent = `${plan.name} · ${cycle === 'annual' ? 'Annuel' : 'Mensuel'}`;
+  $('dashPlanBadge').textContent = isAssignedCoach
+    ? `Entraîneur · ${currentClub.groupName || 'Mon groupe'}`
+    : `${plan.name} · ${cycle === 'annual' ? 'Annuel' : 'Mensuel'}`;
   $('dashCapacityBadge').textContent = plan.capacityBadge;
   $('dashCityMeta').textContent = currentClub.city || 'France';
-  $('dashContactMeta').textContent = currentClub.contactName ? `Responsable : ${currentClub.contactName}` : (currentClub.email || '');
+  $('dashContactMeta').textContent = isAssignedCoach
+    ? `Coach : ${currentClub.contactName || 'Entraîneur'}`
+    : (currentClub.contactName ? `Responsable : ${currentClub.contactName}` : (currentClub.email || ''));
   $('dashClubCodeText').textContent = currentClub.clubCode || 'CODE';
-  $('dashAdminCoachCode').textContent = currentClub.adminCoachCode || 'RC-XXXX-XXXX';
+  if (!isAssignedCoach) {
+    $('dashAdminCoachCode').textContent = currentClub.adminCoachCode || 'RC-XXXX-XXXX';
+  }
 
-  // Adaptation Coach Solo vs Club Multi-Entraîneurs
-  $('dashMemberCodeTitle').textContent = isSoloCoach
-    ? 'Votre code séance athlètes (modifiable)'
-    : 'Code officiel d\'invitation licenciés';
-  $('dashMemberCodeDesc').innerHTML = isSoloCoach
-    ? `Partagez ce code aux <strong>${plan.maxLiveRunners} sportifs</strong> de votre séance en direct : vous pouvez le changer quand vous voulez.`
-    : 'Donnez ce code à vos coureurs : ils rejoignent votre club <strong>gratuitement</strong> dans l\'app RunCrew.';
+  // Adaptation Coach Solo vs Club Multi-Entraîneurs vs Entraîneur assigné
+  $('dashMemberCodeTitle').textContent = isAssignedCoach
+    ? `Votre code séance (${currentClub.groupName || 'Mon groupe'})`
+    : (isSoloCoach
+        ? 'Votre code séance athlètes (modifiable)'
+        : 'Code officiel d\'invitation licenciés');
+  $('dashMemberCodeDesc').innerHTML = isAssignedCoach
+    ? 'Partagez ce code aux sportifs de votre groupe : ils rejoignent votre séance <strong>gratuitement</strong> dans l\'app RunCrew.'
+    : (isSoloCoach
+        ? `Partagez ce code aux <strong>${plan.maxLiveRunners} sportifs</strong> de votre séance en direct : vous pouvez le changer quand vous voulez.`
+        : 'Donnez ce code à vos coureurs : ils rejoignent votre club <strong>gratuitement</strong> dans l\'app RunCrew.');
 
-  $('tabCoachesTitle').textContent = isSoloCoach ? 'Mon profil Coach & code séance' : 'Équipe des entraîneurs & groupes';
-  $('tabCoachesSubtitle').textContent = isSoloCoach
-    ? `Formule ${plan.name} : 1 coach inclus, jusqu'à ${plan.maxLiveRunners} sportifs simultanés en direct.`
-    : 'Entraîneurs illimités : chacun dispose de son code confidentiel d\'activation Coach et de son propre code séance modifiable pour son groupe.';
+  if (!isAssignedCoach) {
+    $('tabCoachesTitle').textContent = isSoloCoach ? 'Mon profil Coach & code séance' : 'Équipe des entraîneurs & groupes';
+    $('tabCoachesSubtitle').textContent = isSoloCoach
+      ? `Formule ${plan.name} : 1 coach inclus, jusqu'à ${plan.maxLiveRunners} sportifs simultanés en direct.`
+      : 'Entraîneurs illimités : chacun dispose de son code confidentiel d\'activation Coach et de son propre code séance modifiable pour son groupe.';
+
+    // Fiche & Formule
+    editLogoDataUrl = logo;
+    editAccentColor = accent;
+    renderAvatarEl($('editLogoPreview'), editLogoDataUrl, name, editAccentColor);
+    $('editLogoClearBtn').style.display = editLogoDataUrl ? 'inline-flex' : 'none';
+    $('editColorSwatches').querySelectorAll('.color-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.arg === `edit:${accent}`);
+    });
+
+    $('editClubName').value = currentClub.clubName || '';
+    $('editCity').value = currentClub.city || '';
+    $('editPostalCode').value = currentClub.postalCode || '';
+    $('editContactName').value = currentClub.contactName || '';
+    $('editPhone').value = currentClub.phone || '';
+
+    $('settingsPlanName').textContent = plan.name;
+    $('settingsPlanCap').textContent = plan.capacitySummary;
+    $('settingsPlanPrice').textContent = cycle === 'annual' ? plan.annualLabel : plan.monthlyLabel;
+    $('settingsPlanState').textContent = currentClub.subscriptionStatus === 'active'
+      ? 'Abonnement actif'
+      : 'Espace configuré (facturation directe / pilote)';
+    $('editPlanSelect').value = plan.id;
+    $('editBillingSelect').value = cycle;
+  }
 
   $('statCapacityMax').textContent = String(plan.maxMembers);
   $('statCapacityLabel').textContent = isSoloCoach ? 'Max en direct' : 'Capacité licenciés';
   $('statMembersCount').textContent = currentClub.memberCount || '–';
 
-  // Fiche & Formule
-  editLogoDataUrl = logo;
-  editAccentColor = accent;
-  renderAvatarEl($('editLogoPreview'), editLogoDataUrl, name, editAccentColor);
-  $('editLogoClearBtn').style.display = editLogoDataUrl ? 'inline-flex' : 'none';
-  $('editColorSwatches').querySelectorAll('.color-swatch').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.arg === `edit:${accent}`);
-  });
-
-  $('editClubName').value = currentClub.clubName || '';
-  $('editCity').value = currentClub.city || '';
-  $('editPostalCode').value = currentClub.postalCode || '';
-  $('editContactName').value = currentClub.contactName || '';
-  $('editPhone').value = currentClub.phone || '';
-
-  $('settingsPlanName').textContent = plan.name;
-  $('settingsPlanCap').textContent = plan.capacitySummary;
-  $('settingsPlanPrice').textContent = cycle === 'annual' ? plan.annualLabel : plan.monthlyLabel;
-  $('settingsPlanState').textContent = currentClub.subscriptionStatus === 'active'
-    ? 'Abonnement actif'
-    : 'Espace configuré (facturation directe / pilote)';
-  $('editPlanSelect').value = plan.id;
-  $('editBillingSelect').value = cycle;
+  // Synchronise le Cockpit Live PC
+  if (window.rcCockpit && typeof window.rcCockpit.syncContext === 'function') {
+    window.rcCockpit.syncContext({
+      clubId: currentClubId,
+      clubName: name,
+      structureKind: isSoloCoach ? 'coach' : 'club',
+      sessionCode: currentClub.clubCode || '',
+      groupName: currentClub.groupName || (isSoloCoach ? 'Séance en direct' : 'Groupe principal'),
+      coachName: currentClub.contactName || (auth.currentUser && auth.currentUser.displayName) || 'Coach',
+      maxRunners: plan.maxLiveRunners || 50,
+      accentColor: accent,
+      role: currentRole
+    });
+  }
 }
 
 // ─── Entraîneurs & Codes individuels ───
@@ -936,26 +1128,53 @@ $('addSessionForm').addEventListener('submit', async (e) => {
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
   try {
-    const ref = await db.collection('clubs').doc(currentClubId).collection('sessions').add(data);
-    sessionsList.unshift({ id: ref.id, ...data });
+    if (currentRole === 'coach') {
+      if (!functionsEu) throw new Error('Service indisponible.');
+      const fn = functionsEu.httpsCallable('manageCoachPlanningSession');
+      const res = await fn({
+        action: 'add',
+        title: data.title,
+        day: data.day,
+        time: data.time,
+        coach: data.coach,
+        location: data.location
+      });
+      if (res && res.data && Array.isArray(res.data.sessions)) {
+        sessionsList = res.data.sessions;
+      }
+    } else {
+      const ref = await db.collection('clubs').doc(currentClubId).collection('sessions').add(data);
+      sessionsList.unshift({ id: ref.id, ...data });
+    }
     renderSessionsList();
     closeModal('modalAddSession');
     $('addSessionForm').reset();
     showToast('Séance ajoutée au calendrier.');
   } catch (err) {
-    showToast("Erreur lors de la programmation : " + err.message, true);
+    showToast("Erreur lors de la programmation : " + (err && err.message ? err.message : err), true);
   }
 });
 
 async function deleteSession(sessionId) {
   if (!confirm("Supprimer cette séance du calendrier ?")) return;
   try {
-    await db.collection('clubs').doc(currentClubId).collection('sessions').doc(sessionId).delete();
-    sessionsList = sessionsList.filter((s) => s.id !== sessionId);
+    if (currentRole === 'coach') {
+      if (!functionsEu) throw new Error('Service indisponible.');
+      const fn = functionsEu.httpsCallable('manageCoachPlanningSession');
+      const res = await fn({ action: 'delete', sessionId });
+      if (res && res.data && Array.isArray(res.data.sessions)) {
+        sessionsList = res.data.sessions;
+      } else {
+        sessionsList = sessionsList.filter((s) => s.id !== sessionId);
+      }
+    } else {
+      await db.collection('clubs').doc(currentClubId).collection('sessions').doc(sessionId).delete();
+      sessionsList = sessionsList.filter((s) => s.id !== sessionId);
+    }
     renderSessionsList();
     showToast('Séance supprimée.');
   } catch (err) {
-    showToast("Erreur lors de la suppression : " + err.message, true);
+    showToast("Erreur lors de la suppression : " + (err && err.message ? err.message : err), true);
   }
 }
 
@@ -976,16 +1195,28 @@ $('editCodeForm').addEventListener('submit', async (e) => {
     return;
   }
   try {
-    await db.collection('clubs').doc(currentClubId).update({
-      clubCode: newCode,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    if (currentRole === 'coach') {
+      if (!functionsEu) throw new Error('Service indisponible.');
+      const fn = functionsEu.httpsCallable('updateCoachSessionCode');
+      const res = await fn({ sessionCode: newCode });
+      if (!res || !res.data || !res.data.success) {
+        throw new Error((res && res.data && res.data.error) || 'Mise à jour refusée.');
+      }
+    } else {
+      await db.collection('clubs').doc(currentClubId).update({
+        clubCode: newCode,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
     currentClub.clubCode = newCode;
     $('dashClubCodeText').textContent = newCode;
+    if (window.rcCockpit && typeof window.rcCockpit.updateSessionCode === 'function') {
+      window.rcCockpit.updateSessionCode(newCode);
+    }
     closeModal('modalEditCode');
-    showToast(`Code d'invitation mis à jour : ${newCode}`);
+    showToast(`Code séance mis à jour : ${newCode}`);
   } catch (err) {
-    showError(errBox, "Erreur lors de la mise à jour : " + err.message);
+    showError(errBox, "Erreur lors de la mise à jour : " + (err && err.message ? err.message : err));
   }
 });
 
@@ -1351,10 +1582,26 @@ async function logoutClub() {
 
 // ─── Onglets du tableau de bord ───
 function switchDashTab(tabName) {
-  const map = { coaches: 'tabCoaches', sessions: 'tabSessions', stats: 'tabStats', settings: 'tabSettings' };
-  const order = Object.keys(map);
-  document.querySelectorAll('.dash-tab-btn').forEach((b, i) => b.classList.toggle('active', order[i] === tabName));
-  document.querySelectorAll('.tab-content').forEach((c) => c.classList.toggle('active', c.id === map[tabName]));
+  // Un entraîneur assigné n'a jamais accès à 'coaches' ni 'settings'
+  if (currentRole === 'coach' && (tabName === 'coaches' || tabName === 'settings')) {
+    tabName = 'cockpit';
+  }
+  const map = {
+    cockpit: 'tabCockpit',
+    coaches: 'tabCoaches',
+    sessions: 'tabSessions',
+    stats: 'tabStats',
+    settings: 'tabSettings'
+  };
+  document.querySelectorAll('.dash-tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.tab-content').forEach((c) => {
+    c.classList.toggle('active', c.id === map[tabName]);
+  });
+  if (window.rcCockpit && typeof window.rcCockpit.onTabShown === 'function') {
+    window.rcCockpit.onTabShown(tabName);
+  }
 }
 
 // ─── Modales ───
@@ -1401,8 +1648,27 @@ const ACTIONS = {
   clearLogo,
   pickColor,
   signInWithGoogleClub,
+  signInWithGoogleCoach,
   switchAuthAccount,
   sendRegisterPasswordReset
+};
+
+// Pont propre vers /js/club-cockpit.js (Cockpit Live PC, Blocs VMA à chaud, Talkie-Walkie, Bilans)
+window.rcClubBridge = {
+  db,
+  auth,
+  rtdb,
+  storage,
+  functionsEu,
+  $,
+  esc,
+  showToast,
+  copyText,
+  openModal,
+  closeModal,
+  registerActions(map) {
+    Object.assign(ACTIONS, map);
+  }
 };
 
 document.addEventListener('click', (e) => {

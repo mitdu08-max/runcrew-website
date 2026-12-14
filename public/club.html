@@ -22,12 +22,17 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214d">
+  <link rel="stylesheet" href="/css/club.css?v=20261214e">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
-  <!-- Firebase SDK Web (compat) pour Auth & Firestore -->
+  <!-- Firebase SDK Web (compat) : Auth, Firestore, Realtime DB, Storage & Functions -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-functions-compat.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 
 <body>
@@ -67,7 +72,8 @@
     </nav>
     <div class="nav-actions">
       <span id="navVisitorLinks" style="display:flex;align-items:center;gap:10px">
-        <button class="btn btn-outline btn-sm" type="button" data-action="goToAuth" data-arg="login">Se connecter</button>
+        <button class="btn btn-outline btn-sm" type="button" data-action="goToAuth" data-arg="coach">Accès Entraîneur</button>
+        <button class="btn btn-outline btn-sm" type="button" data-action="goToAuth" data-arg="login">Connexion Club</button>
         <button class="btn btn-primary btn-sm" type="button" data-action="goToAuth" data-arg="register">Créer mon espace</button>
       </span>
       <span id="navUserLinks" style="display:none;align-items:center;gap:10px">
@@ -241,9 +247,10 @@
     <!-- Inscription / connexion -->
     <section class="auth-section" id="acces" aria-label="Inscription et connexion">
       <div class="container auth-wrap">
-        <div class="auth-tabs">
+        <div class="auth-tabs auth-tabs-3">
           <button class="auth-tab-btn active" id="tabBtnRegister" type="button" data-action="showAuthTab" data-arg="register">Inscrire un club ou un coach</button>
-          <button class="auth-tab-btn" id="tabBtnLogin" type="button" data-action="showAuthTab" data-arg="login">Déjà inscrit ? Se connecter</button>
+          <button class="auth-tab-btn" id="tabBtnLogin" type="button" data-action="showAuthTab" data-arg="login">Président / Coach solo</button>
+          <button class="auth-tab-btn" id="tabBtnCoachAccess" type="button" data-action="showAuthTab" data-arg="coach">🔑 Accès Entraîneur</button>
         </div>
 
         <div class="auth-card">
@@ -465,6 +472,49 @@
               </p>
             </form>
           </div>
+
+          <!-- Formulaire 3 : accès entraîneur assigné (code confidentiel → Cockpit Live + Planning + Bilans uniquement) -->
+          <div id="coachAccessFormBox" style="display:none">
+            <div class="auth-header">
+              <h2>Accès Entraîneur — Cockpit PC</h2>
+              <p>Connectez-vous puis saisissez votre <strong>code confidentiel personnel</strong> (<code>RC-XXXX-XXXX</code> ou code perso) fourni par votre club pour ouvrir votre <strong>Cockpit Live PC</strong>, votre <strong>Planning</strong> et vos <strong>Bilans</strong>.</p>
+            </div>
+
+            <div class="connected-banner" id="coachAuthConnectedBanner">
+              <span>Connecté en tant que <strong id="coachAuthConnectedEmail"></strong></span>
+              <button type="button" class="link-btn" data-action="switchAuthAccount">Changer de compte</button>
+            </div>
+
+            <div id="coachAuthLoginBlock">
+              <div class="google-auth-box">
+                <button type="button" class="btn-google" data-action="signInWithGoogleCoach">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.7-4.9 6.8-4.9z"/></svg>
+                  Se connecter avec Google (compte RunCrew)
+                </button>
+                <div class="auth-divider">ou avec votre e-mail RunCrew</div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="coachLoginEmail">Votre e-mail</label>
+                  <input type="email" id="coachLoginEmail" autocomplete="username" placeholder="entraineur@email.fr">
+                </div>
+                <div class="field">
+                  <label for="coachLoginPassword">Mot de passe</label>
+                  <input type="password" id="coachLoginPassword" autocomplete="current-password" placeholder="Votre mot de passe">
+                </div>
+              </div>
+            </div>
+
+            <form id="coachCodeLoginForm" novalidate>
+              <div class="field">
+                <label for="coachSecretCodeInput">Code confidentiel d'activation Coach <span class="req">*</span></label>
+                <input type="text" id="coachSecretCodeInput" class="code" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="EX : RC-MFJ6-NQ8W">
+                <small>Accès strictement terrain : vous pilotez votre groupe en direct, votre planning et vos bilans (sans accès à l'administration ni à la facturation du club).</small>
+              </div>
+              <button type="submit" class="btn btn-primary submit-btn" id="coachSecretSubmitBtn">Ouvrir mon Cockpit Live PC</button>
+              <div id="coachAccessErrorBox" class="error-msg" role="alert"></div>
+            </form>
+          </div>
         </div>
       </div>
     </section>
@@ -571,7 +621,7 @@
           </div>
         </div>
 
-        <div class="club-code-banner coach-access">
+        <div class="club-code-banner coach-access owner-only" id="dashAdminCodeBanner">
           <div class="club-code-left">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Code confidentiel d'activation Coach</h3>
             <p>Votre code personnel pour basculer votre app RunCrew vers l'<strong>interface Club / Coach</strong>. Ne le partagez pas aux sportifs.</p>
@@ -588,14 +638,149 @@
       </div>
 
       <div class="dash-tabs" role="group" aria-label="Sections du tableau de bord">
-        <button class="dash-tab-btn active" type="button" data-action="switchDashTab" data-arg="coaches">Entraîneurs &amp; Groupes (<span id="coachesCount">0</span>)</button>
-        <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="sessions">Planning (<span id="sessionsCount">0</span>)</button>
-        <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="stats">Bilans</button>
-        <button class="dash-tab-btn" type="button" data-action="switchDashTab" data-arg="settings">Fiche &amp; Formule</button>
+        <button class="dash-tab-btn active" id="dashTabBtnCockpit" type="button" data-tab="cockpit" data-action="switchDashTab" data-arg="cockpit">📡 Cockpit Live PC</button>
+        <button class="dash-tab-btn owner-only" id="dashTabBtnCoaches" type="button" data-tab="coaches" data-action="switchDashTab" data-arg="coaches">Entraîneurs &amp; Groupes (<span id="coachesCount">0</span>)</button>
+        <button class="dash-tab-btn" id="dashTabBtnSessions" type="button" data-tab="sessions" data-action="switchDashTab" data-arg="sessions">Planning (<span id="sessionsCount">0</span>)</button>
+        <button class="dash-tab-btn" id="dashTabBtnStats" type="button" data-tab="stats" data-action="switchDashTab" data-arg="stats">Bilans</button>
+        <button class="dash-tab-btn owner-only" id="dashTabBtnSettings" type="button" data-tab="settings" data-action="switchDashTab" data-arg="settings">Fiche &amp; Formule</button>
       </div>
 
-      <!-- Onglet 1 : entraîneurs & codes individuels -->
-      <div id="tabCoaches" class="tab-content active">
+      <!-- Onglet 0 : COCKPIT LIVE PC (Président, Coach solo & Entraîneurs assignés) -->
+      <div id="tabCockpit" class="tab-content active">
+        <!-- Préparation / Ouverture de séance -->
+        <div id="cockpitSetupView" class="cockpit-setup-card">
+          <div class="cockpit-setup-head">
+            <div>
+              <span class="eyebrow">Poste de commandement PC</span>
+              <h2>Animer une séance en direct depuis votre ordinateur</h2>
+              <p>Suivez votre groupe sur carte grand écran, lancez des blocs adaptés à la <strong>VMA enregistrée de chaque sportif</strong>, stoppez ou relancez un coureur et parlez au groupe ou en privé dans leurs écouteurs.</p>
+            </div>
+            <div class="cockpit-code-pill">
+              <span>Code séance</span>
+              <strong id="cockpitSetupCode">CODE</strong>
+            </div>
+          </div>
+
+          <div class="cockpit-presets-bar">
+            <span class="cockpit-mini-label">Modèles rapides 1 clic :</span>
+            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="seance_2h">🔥 Séance complète 2h (Cardio → Zone VMA → Récup → Renfo)</button>
+            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="vma_3030">⚡ Séance VMA (Échauff. → 10×30/30 → Retour calme)</button>
+            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="seuil">🏃 Seuil progressif (Z2 → Z4 → Z1)</button>
+            <button type="button" class="btn btn-outline btn-xs" data-action="loadBlockPreset" data-arg="libre">🔓 Séance libre</button>
+          </div>
+
+          <!-- File de blocs préparés -->
+          <div class="cockpit-queue-box">
+            <div class="cockpit-queue-head">
+              <h3>Blocs préparés (<span id="cockpitQueueCount">0</span>) — pilotables à chaud pendant la séance</h3>
+              <button type="button" class="btn btn-outline btn-xs" data-action="openBlockBuilderModal">+ Ajouter un bloc</button>
+            </div>
+            <div id="cockpitQueueList" class="cockpit-queue-list"></div>
+          </div>
+
+          <div class="cockpit-setup-actions">
+            <button type="button" class="btn btn-primary" id="btnStartCockpitSession" data-action="startCockpitSession">🚀 Ouvrir la séance en direct sur PC</button>
+            <button type="button" class="btn btn-outline" id="btnResumeCockpitSession" data-action="resumeCockpitSession">🔄 Rejoindre / Reprendre la séance en cours</button>
+          </div>
+        </div>
+
+        <!-- Cockpit actif plein écran -->
+        <div id="cockpitLiveView" style="display:none">
+          <div class="cockpit-topbar">
+            <div class="cockpit-live-status">
+              <span class="live-dot-badge" id="cockpitStatusBadge">EN ATTENTE</span>
+              <span class="cockpit-code-chip" title="Cliquer pour copier" data-action="copyCockpitCode">🔑 <strong id="cockpitLiveCode">CODE</strong></span>
+              <span class="cockpit-metric-chip">⏱️ <strong id="cockpitChrono">00:00</strong></span>
+              <span class="cockpit-metric-chip">🏃 <strong id="cockpitRunnerCount">0</strong> / <span id="cockpitRunnerMax">50</span></span>
+            </div>
+            <div class="cockpit-top-actions">
+              <button type="button" class="btn btn-success btn-sm" id="btnWhistleStart" data-action="cockpitWhistleStart">🎺 Sifflet DÉPART</button>
+              <button type="button" class="btn btn-warning btn-sm" id="btnWhistleStop" data-action="cockpitWhistleStop" style="display:none">🛑 STOP GLOBAL</button>
+              <button type="button" class="btn btn-outline btn-sm" data-action="cockpitFitBounds">🎯 Tout cadrer</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="cockpitEndSession">🏁 Terminer</button>
+            </div>
+          </div>
+
+          <div class="cockpit-grid">
+            <!-- Colonne gauche : Carte grand écran + Bloc actif & Poussée à chaud -->
+            <div class="cockpit-left">
+              <div class="cockpit-map-wrap">
+                <div id="cockpitMap" class="cockpit-map" aria-label="Carte GPS temps réel du groupe"></div>
+                <div class="cockpit-map-overlay-hint" id="cockpitMapHint">En attente des positions GPS des sportifs…</div>
+              </div>
+
+              <!-- Bandeau Bloc Actif + Poussée à chaud -->
+              <div class="cockpit-blocks-panel">
+                <div class="cockpit-active-block" id="cockpitActiveBlockCard">
+                  <div class="active-block-left">
+                    <span class="active-block-eyebrow" id="cockpitActiveBlockCat">SÉANCE LIBRE</span>
+                    <strong id="cockpitActiveBlockTitle">Aucun bloc structuré actif</strong>
+                    <span class="active-block-sub" id="cockpitActiveBlockSub">Poussez un bloc ci-dessous : chaque coureur reçoit sa propre allure calculée sur sa VMA dans ses écouteurs sans toucher au téléphone.</span>
+                  </div>
+                  <div class="active-block-timer" id="cockpitActiveBlockTimer">--:--</div>
+                </div>
+
+                <div class="cockpit-hot-bar">
+                  <div class="cockpit-hot-head">
+                    <h4>⚡ Blocs à pousser à chaud (bascule immédiate sur tous les téléphones)</h4>
+                    <button type="button" class="btn btn-primary btn-xs" data-action="openBlockBuilderModal">+ Nouveau bloc à chaud</button>
+                  </div>
+                  <div id="cockpitLiveBlocksRow" class="cockpit-live-blocks-row"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Colonne droite : Mur Télémétrie & Contrôle individuel -->
+            <aside class="cockpit-right">
+              <div class="cockpit-right-head">
+                <h3>Télémétrie en direct</h3>
+                <div class="cockpit-filters">
+                  <button type="button" class="filter-chip active" data-filter="all" data-action="setCockpitFilter" data-arg="all">Tous</button>
+                  <button type="button" class="filter-chip" data-filter="A" data-action="setCockpitFilter" data-arg="A">Grp A</button>
+                  <button type="button" class="filter-chip" data-filter="B" data-action="setCockpitFilter" data-arg="B">Grp B</button>
+                  <button type="button" class="filter-chip" data-filter="stopped" data-action="setCockpitFilter" data-arg="stopped">Stoppés</button>
+                </div>
+              </div>
+              <div id="cockpitRunnersList" class="cockpit-runners-list">
+                <div class="empty-state">Aucun coureur connecté pour l'instant.<br>Partagez le code séance : vos sportifs apparaîtront ici dès qu'ils rejoignent.</div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- Barre de commandement audio & messages (Groupe ou 1 coureur ciblé) -->
+          <div class="cockpit-comms-bar">
+            <div class="cockpit-target-row">
+              <div class="cockpit-target-pill" id="cockpitTargetPill">
+                📢 Diffusion : <strong>TOUT LE GROUPE</strong>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" id="btnClearTargetRunner" data-action="clearCockpitTarget" style="display:none">✕ Revenir à tout le groupe</button>
+              <div class="cockpit-quick-chips">
+                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Très bon rythme, continuez comme ça !">🔥 Bon rythme</button>
+                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Pensez à vous hydrater et à relâcher les épaules.">💧 Hydratation</button>
+                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Accélérez progressivement pour le dernier bloc !">⚡ Accélérez</button>
+                <button type="button" class="quick-chip" data-action="sendQuickFlash" data-arg="Passage en récupération active, soufflez bien.">🧘 Récup</button>
+              </div>
+            </div>
+
+            <div class="cockpit-comms-controls">
+              <button type="button" class="btn-ptt" id="btnCockpitPtt" aria-label="Maintenir pour parler au micro">
+                <span class="ptt-icon">🎙️</span>
+                <span id="pttLabel">MAINTENIR POUR PARLER (ou touche Espace)</span>
+                <span class="ptt-timer" id="pttTimer" style="display:none">00:00</span>
+              </button>
+
+              <form id="cockpitFlashForm" class="cockpit-flash-form">
+                <input type="text" id="cockpitFlashInput" maxlength="240" placeholder="Écrire une consigne lue en vocal (TTS) dans les écouteurs…" autocomplete="off">
+                <button type="submit" class="btn btn-primary btn-sm">Envoyer TTS</button>
+              </form>
+            </div>
+            <div id="cockpitEventLog" class="cockpit-event-log"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Onglet 1 : entraîneurs & codes individuels (Propriétaire / Président uniquement) -->
+      <div id="tabCoaches" class="tab-content owner-only">
         <div class="tab-head">
           <div>
             <h2 id="tabCoachesTitle">Équipe des entraîneurs</h2>
@@ -627,14 +812,21 @@
           <div class="kpi"><span class="kpi-val" id="statSessionsCount">0</span><span class="kpi-label">Séances planifiées</span></div>
         </div>
         <div class="auth-card">
-          <h2 class="display" style="font-size:1.7rem;margin-bottom:10px">Bilans d'entraînement</h2>
-          <p style="color:var(--text-2)">Lorsqu'un entraîneur clôture une séance sur le terrain depuis son interface Coach RunCrew, le récapitulatif (chronos, cardio, présences par groupe) est archivé ici pour la structure.</p>
-          <div class="empty-state" style="margin-top:18px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici dès que vos coachs lanceront une séance depuis l'application.</div>
+          <div class="tab-head" style="margin-bottom:12px">
+            <div>
+              <h2 class="display" style="font-size:1.7rem;margin-bottom:6px">Bilans d'entraînement</h2>
+              <p style="color:var(--text-2);margin:0">Historique des séances clôturées depuis votre application mobile ou votre Cockpit Live PC (chronos, distances, participants).</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-xs" data-action="refreshCoachBilans"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Actualiser</button>
+          </div>
+          <div id="coachBilansList" class="sessions-list">
+            <div class="empty-state" style="margin-top:8px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici dès que vous clôturerez une séance.</div>
+          </div>
         </div>
       </div>
 
-      <!-- Onglet 4 : fiche du club & formule -->
-      <div id="tabSettings" class="tab-content">
+      <!-- Onglet 4 : fiche du club & formule (Propriétaire / Président uniquement) -->
+      <div id="tabSettings" class="tab-content owner-only">
         <div class="settings-grid">
           <div class="auth-card">
             <div class="auth-header">
@@ -882,6 +1074,88 @@
   </div>
 </div>
 
+<!-- Modale : Créer / Pousser un bloc d'entraînement (Zones VMA / Cardio / Fractionné / Renfo) -->
+<div class="modal-overlay" id="modalBlockBuilder" role="dialog" aria-modal="true" aria-labelledby="modalBlockBuilderTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalBlockBuilderTitle">Composer un bloc d'entraînement</h3>
+      <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalBlockBuilder" aria-label="Fermer">&times;</button>
+    </div>
+    <form id="blockBuilderForm">
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="blkCategory">Type de bloc <span class="req">*</span></label>
+          <select id="blkCategory" required>
+            <option value="warmup">🔥 Échauffement / Cardio</option>
+            <option value="run_zone" selected>🏃 Course en Zone VMA</option>
+            <option value="interval">⚡ Fractionné (séries effort / récup)</option>
+            <option value="recovery">🧘 Récupération active</option>
+            <option value="strength">💪 Renforcement musculaire (sur place)</option>
+            <option value="stretching">🤸 Étirements / Retour au calme</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="blkTargetGroup">Groupe ciblé</label>
+          <select id="blkTargetGroup">
+            <option value="ALL" selected>Tous les sportifs</option>
+            <option value="A">Groupe A (Pro / Confirmés)</option>
+            <option value="B">Groupe B (Loisir / Adapté)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="blkTitle">Intitulé annoncé aux coureurs <span class="req">*</span></label>
+        <input type="text" id="blkTitle" required maxlength="80" placeholder="Ex : Course tempo seuil, Cardio 40 min, Renfo gainage…">
+      </div>
+
+      <div class="form-grid-2" id="blkDurationZoneRow">
+        <div class="field">
+          <label for="blkDurationMin">Durée du bloc (minutes) <span class="req">*</span></label>
+          <input type="number" id="blkDurationMin" min="1" max="240" value="20" required>
+        </div>
+        <div class="field" id="blkZoneWrap">
+          <label for="blkZone">Zone VMA cible (calculée par sportif)</label>
+          <select id="blkZone">
+            <option value="Z1">Z1 · Récupération (&lt; 65 % VMA)</option>
+            <option value="Z2">Z2 · Endurance / Cardio (65–75 % VMA)</option>
+            <option value="Z3">Z3 · Tempo / Marathon (75–85 % VMA)</option>
+            <option value="Z4" selected>Z4 · Seuil (85–92 % VMA)</option>
+            <option value="Z5">Z5 · VMA / VO2max (92–105 % VMA)</option>
+            <option value="Z6">Z6 · Sprint (&gt; 105 % VMA)</option>
+            <option value="NONE">Libre / Sans contrainte allure</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-3" id="blkIntervalsRow" style="display:none">
+        <div class="field">
+          <label for="blkSeries">Séries</label>
+          <input type="number" id="blkSeries" min="1" max="60" value="10">
+        </div>
+        <div class="field">
+          <label for="blkEffortSec">Effort (sec)</label>
+          <input type="number" id="blkEffortSec" min="5" max="1200" value="30">
+        </div>
+        <div class="field">
+          <label for="blkRecoverySec">Récup (sec)</label>
+          <input type="number" id="blkRecoverySec" min="5" max="600" value="30">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="blkInstructions">Consigne audio / exercices (optionnel)</label>
+        <input type="text" id="blkInstructions" maxlength="160" placeholder="Ex : Gainage planche 3×45s, squats et fentes, ou restez souples en montée">
+      </div>
+
+      <div class="cockpit-modal-actions">
+        <button type="submit" class="btn btn-outline" id="btnAddBlockToQueue">Ajouter à la file</button>
+        <button type="button" class="btn btn-primary" id="btnPushBlockNow" data-action="submitAndPushBlockNow" style="display:none">⚡ Pousser immédiatement sur les téléphones</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="rcToast" class="rc-toast" role="status" aria-live="polite"></div>
 
 <footer class="site-footer">
@@ -936,6 +1210,7 @@
 </footer>
 
 <script src="/js/site.js" defer></script>
-<script src="/js/club.js?v=20261214d" defer></script>
+<script src="/js/club.js?v=20261214e" defer></script>
+<script src="/js/club-cockpit.js?v=20261214e" defer></script>
 </body>
 </html>
