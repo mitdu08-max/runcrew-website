@@ -210,11 +210,7 @@
   let targetedRunnerName = '';
 
   let chronoInterval = null;
-  let sessionRunningSince = null;
-  let sessionElapsedSec = 0;
   let hasStartedOnce = false;
-  let blockRemainingSec = null;
-  let lastBlockSeqTracked = 0;
 
   // Carte Leaflet (4 styles couleurs + tracés GPS + zoom + suivi auto)
   let map = null;
@@ -833,6 +829,7 @@
       recoverySec: isInt ? (b.recoverySec || 30) : 0,
       targetGroup: b.targetGroup || 'ALL',
       instructions: String(b.instructions || '').slice(0, 160),
+      accumulatedActiveMs: 0,
       startedAt: startRunning ? tsVal : 0
     };
   }
@@ -843,9 +840,7 @@
       const isRunning = sessionData && sessionData.isRunning === true;
       blockSeq = Math.max(blockSeq, (sessionData && sessionData.activeBlock && sessionData.activeBlock.seq) || 0) + 1;
       const payload = blockToRtdbPayload(b, blockSeq, isRunning);
-      blockRemainingSec = payload.durationSec;
-      lastBlockSeqTracked = blockSeq;
-      sessionData.activeBlock = payload;
+      await changeClock('block', payload);
       updateDemoAthletesTick(false);
       renderLiveState();
       if (isRunning) {
@@ -862,10 +857,8 @@
     const isRunning = sessionData && sessionData.isRunning === true;
     blockSeq = Math.max(blockSeq, (sessionData && sessionData.activeBlock && sessionData.activeBlock.seq) || 0) + 1;
     const payload = blockToRtdbPayload(b, blockSeq, isRunning);
-    blockRemainingSec = payload.durationSec;
-    lastBlockSeqTracked = blockSeq;
     try {
-      await rtdb.ref(`coachSessions/${activeCode}/activeBlock`).set(payload);
+      await changeClock('block', payload);
       if (isRunning) {
         showToast(`⚡ Bloc lancé en direct : ${b.title}`);
         logCockpitEvent(`Bloc lancé → ${b.title} (${blockSummaryLine(b)})`);
@@ -1188,8 +1181,6 @@
     // Séance ouverte en ATTENTE (isRunning: false) — le bloc est prêt mais ne décompte PAS avant DÉPART !
     const firstBlock = blockQueue.length ? blockToRtdbPayload(blockQueue[0], 1, false) : null;
     blockSeq = firstBlock ? 1 : 0;
-    blockRemainingSec = firstBlock ? firstBlock.durationSec : null;
-    lastBlockSeqTracked = blockSeq;
     hasStartedOnce = false;
 
     const payload = {
@@ -1198,6 +1189,9 @@
       isActive: true,
       isRunning: false,
       startedAt: firebase.database.ServerValue.TIMESTAMP,
+      sessionInstanceId: rtdb.ref('coachSessions').push().key,
+      startedAtMs: 0,
+      accumulatedActiveMs: 0,
       maxRunners: ctx.maxRunners || 50,
       structureName: ctx.clubName || 'RunCrew',
       structureKind: ctx.structureKind || 'club',
@@ -1256,6 +1250,9 @@
     if ($('btnEndCockpitSession')) $('btnEndCockpitSession').style.display = 'inline-flex';
     if ($('btnMinimizeCockpit')) $('btnMinimizeCockpit').style.display = 'inline-flex';
     activeCode = code;
+    rememberSession(code);
+    offsetRef = rtdb.ref('.info/serverTimeOffset');
+    offsetRef.on('value', updateOffset);
     mapAutoFitted = false;
     if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
     $('cockpitSetupView').style.display = 'none';
@@ -1276,8 +1273,16 @@
 
     sessionRef = rtdb.ref(`coachSessions/${code}`);
     sessionRef.on('value', (snap) => {
-      if (!snap.exists()) return;
-      sessionData = snap.val() || {};
+      const current = snap.val();
+      if (!current || current.coachId !== uid() || current.isActive === false ||
+          (sessionData && !sameSession(current, sessionData))) {
+        rememberSession(null);
+        detachSession();
+        $('cockpitLiveView').style.display = 'none';
+        $('cockpitSetupView').style.display = 'block';
+        return;
+      }
+      sessionData = current;
       renderLiveState();
     });
 
@@ -1286,6 +1291,8 @@
   }
 
   function detachSession() {
+    if (offsetRef) offsetRef.off('value', updateOffset);
+    offsetRef = null;
     if (sessionRef) {
       sessionRef.off();
       sessionRef = null;
@@ -1298,49 +1305,146 @@
     if ($('cockpitMinimizedBanner')) $('cockpitMinimizedBanner').style.display = 'none';
     activeCode = null;
     sessionData = null;
-    sessionRunningSince = null;
-    sessionElapsedSec = 0;
     hasStartedOnce = false;
-    blockRemainingSec = null;
-    lastBlockSeqTracked = 0;
     targetedRunnerId = null;
     targetedRunnerName = '';
   }
 
+  let serverOffsetMs = 0;
+  let offsetRef = null;
+  let restoring = false;
+  const serverNow = () => Date.now() + (demoMode ? 0 : serverOffsetMs);
+  const millis = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+
+  // Même contrat que CoachLiveClock en Dart. startedAt reste la création.
+  function readClock(data, now) {
+    const running = data.isRunning === true;
+    const block = data.activeBlock || {};
+    const since = (start) => running && millis(start) ? Math.max(0, now - start) : 0;
+    let base = millis(data.accumulatedActiveMs);
+    if (data.accumulatedActiveMs == null && !running) {
+      for (const runner of Object.values(data.runners || {})) {
+        base = Math.max(base, millis(runner && runner.sessionSeconds) * 1000);
+      }
+    }
+    const elapsedMs = base + since(data.startedAtMs ?? data.startedAt);
+    const blockMs = millis(block.accumulatedActiveMs) + since(block.startedAt);
+    return {
+      elapsedMs, blockMs,
+      remaining: Math.max(0, millis(block.durationSec) - Math.floor(blockMs / 1000))
+    };
+  }
+
+  function clockTransition(data, now, action, replacement) {
+    const clock = readClock(data, now);
+    const running = action === 'start' || (action === 'block' && data.isRunning === true);
+    const next = { ...data, isRunning: running, accumulatedActiveMs: clock.elapsedMs,
+      startedAtMs: running ? now : 0 };
+    if (replacement || data.activeBlock) {
+      next.activeBlock = {
+        ...(replacement || data.activeBlock),
+        accumulatedActiveMs: replacement || action === 'reset' ? 0 : clock.blockMs,
+        startedAt: running ? now : 0
+      };
+      if (replacement) {
+        next.activeBlock.seq = Math.max(replacement.seq, millis(data.activeBlock?.seq) + 1);
+      }
+    }
+    if (action === 'finish') {
+      next.isActive = false;
+      delete next.messages;
+    }
+    return next;
+  }
+
+  function sameSession(current, expected) {
+    if (!current || !expected || current.coachId !== expected.coachId) return false;
+    if (current.sessionInstanceId || expected.sessionInstanceId) {
+      return current.sessionInstanceId === expected.sessionInstanceId;
+    }
+    return current.startedAt === expected.startedAt;
+  }
+
+  async function changeClock(action, replacement) {
+    const expected = sessionData;
+    if (!expected || !activeCode) throw new Error('Séance non chargée');
+    if (demoMode) {
+      sessionData = clockTransition(expected, Date.now(), action, replacement);
+      return sessionData;
+    }
+    const ref = rtdb.ref(`coachSessions/${activeCode}`);
+    const legacyId = expected.sessionInstanceId || ref.push().key;
+    const result = await ref.transaction((current) => {
+      if (!sameSession(current, expected) || current.coachId !== uid() || current.isActive === false) return;
+      const next = clockTransition(current, serverNow(), action, replacement);
+      if (action === 'finish') next.sessionInstanceId = legacyId;
+      return next;
+    }, undefined, false);
+    if (!result.committed) throw new Error('Séance clôturée ou remplacée');
+    return result.snapshot.val();
+  }
+
+  async function purgeEndedSession(ref, instanceId) {
+    if (!instanceId) return;
+    // Garder le cache actif jusqu'au commit sans détacher une nouvelle séance.
+    const keepAlive = () => {};
+    ref.on('value', keepAlive);
+    try {
+      const current = (await ref.once('value')).val();
+      if (current?.isActive !== false || current.sessionInstanceId !== instanceId) return;
+      return await ref.transaction((current) => {
+        if (current?.isActive === false && current.sessionInstanceId === instanceId) return null;
+      }, undefined, false);
+    } finally {
+      ref.off('value', keepAlive);
+    }
+  }
+
+  function rememberSession(code) {
+    try {
+      const key = 'runcrew.coach.active.' + uid();
+      if (code) sessionStorage.setItem(key, code);
+      else sessionStorage.removeItem(key);
+    } catch (_) { /* Stockage navigateur désactivé. */ }
+  }
+
+  async function restoreAfterReload() {
+    if (restoring || !uid() || !rtdb || demoMode || activeCode ||
+        new URLSearchParams(window.location.search).get('demo') === 'france') return;
+    let code;
+    try { code = sessionStorage.getItem('runcrew.coach.active.' + uid()); } catch (_) { return; }
+    if (!code || !/^[A-Z0-9]{4,12}$/.test(code)) return;
+    restoring = true;
+    try {
+      const snap = await rtdb.ref(`coachSessions/${code}`).once('value');
+      const data = snap.val();
+      if (demoMode || activeCode) return;
+      if (data?.coachId === uid() && data.isActive === true) attachSession(code);
+      else rememberSession(null);
+    } catch (_) { /* La reprise manuelle reste disponible. */ }
+    finally { restoring = false; }
+  }
+
+  function updateOffset(snap) {
+    serverOffsetMs = Number(snap.val()) || 0;
+    tickTimers();
+  }
+
   function tickTimers() {
     if (!sessionData) return;
-    const isRunning = sessionData.isRunning === true;
-    if (isRunning) {
-      hasStartedOnce = true;
-      if (!sessionRunningSince) sessionRunningSince = Date.now() - (sessionElapsedSec * 1000);
-      sessionElapsedSec = Math.floor((Date.now() - sessionRunningSince) / 1000);
-      if (blockRemainingSec !== null && blockRemainingSec > 0) {
-        blockRemainingSec = Math.max(0, blockRemainingSec - 1);
-      }
-    } else {
-      sessionRunningSince = null;
-    }
+    const clock = readClock(sessionData, serverNow());
+    const sessionElapsedSec = Math.floor(clock.elapsedMs / 1000);
+    const blockRemainingSec = clock.remaining;
     if ($('cockpitChrono')) $('cockpitChrono').textContent = formatMMSS(sessionElapsedSec);
-
-    // Compte à rebours du bloc actif — figé en ATTENTE / PAUSE, ne décompte QUE si isRunning === true
-    const blk = sessionData.activeBlock;
-    const timerEl = $('cockpitActiveBlockTimer');
-    if (timerEl) {
-      if (blk && blk.durationSec) {
-        if (blockRemainingSec === null) {
-          blockRemainingSec = Number(blk.durationSec) || 0;
-        }
-        timerEl.textContent = formatMMSS(blockRemainingSec);
-      } else {
-        timerEl.textContent = '--:--';
-      }
-    }
+    const timer = $('cockpitActiveBlockTimer');
+    if (timer) timer.textContent = sessionData.activeBlock?.durationSec
+      ? formatMMSS(blockRemainingSec) : '--:--';
   }
 
   function renderLiveState() {
     if (!sessionData) return;
     const isRunning = sessionData.isRunning === true;
-    if (isRunning) hasStartedOnce = true;
+    hasStartedOnce = isRunning || millis(sessionData.accumulatedActiveMs) > 0;
     const badge = $('cockpitStatusBadge');
     if (badge) {
       badge.textContent = isRunning ? '● EN COURS' : (hasStartedOnce ? '⏸ EN PAUSE' : '⏳ EN ATTENTE');
@@ -1357,10 +1461,6 @@
     const blk = sessionData.activeBlock;
     if (blk) {
       const seqNum = Number(blk.seq) || 0;
-      if (seqNum !== lastBlockSeqTracked) {
-        lastBlockSeqTracked = seqNum;
-        blockRemainingSec = Number(blk.durationSec) || 0;
-      }
       blockSeq = Math.max(blockSeq, seqNum);
       const cat = CATEGORY_META[blk.category] || CATEGORY_META.free;
       const zm = ZONE_META[blk.targetZone || 'NONE'] || ZONE_META.NONE;
@@ -1390,22 +1490,43 @@
     tickTimers();
   }
 
+  function measured(value, min, max) {
+    return Number.isFinite(value) && value >= min && value <= max ? Math.round(value) : null;
+  }
+
+  function runnerMetrics(r) {
+    const hr = measured(r.heartRate, 30, 250);
+    const cadence = measured(r.cadence, 1, 300);
+    const knownZone = ['inZone', 'belowZone', 'aboveZone'].includes(r.targetZoneStatus);
+    // Les anciens mobiles envoyaient 100 par défaut, même sans mesure.
+    const knownScore = r.complianceMeasured === true ||
+      (knownZone && r.complianceMeasured == null && r.complianceScore !== 100);
+    const score = knownScore ? measured(r.complianceScore, 0, 100) : null;
+    return {
+      hr: hr ? `${hr} bpm` : '—',
+      cadence: cadence ? `${cadence} ppm` : '—',
+      score: score == null ? '—' : `${score} %`,
+      complianceScore: score
+    };
+  }
+
   function updateHudMetrics(runners) {
     const active = runners.filter((r) => !r.stoppedByCoach);
     const avgSpd = active.length
       ? active.reduce((s, r) => s + (Number(r.speed) || 0), 0) / active.length
       : 0;
     const totDist = runners.reduce((s, r) => s + (Number(r.distance) || 0), 0);
-    const withHr = runners.filter((r) => Number(r.heartRate) > 0);
+    const withHr = runners.filter((r) => measured(r.heartRate, 30, 250) != null);
     const avgHr = withHr.length
       ? Math.round(withHr.reduce((s, r) => s + Number(r.heartRate), 0) / withHr.length)
       : 0;
-    const inZone = active.filter((r) => r.targetZoneStatus === 'inZone').length;
+    const measuredZones = active.filter((r) => ['inZone', 'belowZone', 'aboveZone'].includes(r.targetZoneStatus));
+    const inZone = measuredZones.filter((r) => r.targetZoneStatus === 'inZone').length;
 
     if ($('cockpitHudAvgSpeed')) $('cockpitHudAvgSpeed').textContent = `${avgSpd.toFixed(1)} km/h`;
     if ($('cockpitHudTotalDist')) $('cockpitHudTotalDist').textContent = `${totDist.toFixed(2)} km`;
-    if ($('cockpitHudAvgHr')) $('cockpitHudAvgHr').textContent = avgHr > 0 ? `${avgHr} bpm` : '-- bpm';
-    if ($('cockpitHudInZone')) $('cockpitHudInZone').textContent = `${inZone} / ${active.length}`;
+    if ($('cockpitHudAvgHr')) $('cockpitHudAvgHr').textContent = avgHr > 0 ? `${avgHr} bpm` : '—';
+    if ($('cockpitHudInZone')) $('cockpitHudInZone').textContent = measuredZones.length ? `${inZone} / ${measuredZones.length}` : '—';
   }
 
   function syncTargetDropdown(runners) {
@@ -1462,8 +1583,8 @@
       const spdPct = Math.min(100, Math.round((spdNum / 22) * 100));
       const pace = formatPaceFromSpeed(spdNum);
       const dist = (Number(r.distance) || 0).toFixed(2);
-      const hr = Number(r.heartRate) > 0 ? `${Math.round(r.heartRate)} bpm` : '--';
-      const grp = (r.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+      const { hr, cadence, score } = runnerMetrics(r);
+      const grp = String(r.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A';
       const zStatus = r.targetZoneStatus || 'unknown';
       const zText = r.targetZoneLabel
         || (zStatus === 'inZone' ? '🟢 Dans zone' : zStatus === 'belowZone' ? '🔵 Trop lent' : zStatus === 'aboveZone' ? '🔴 Trop rapide' : '—');
@@ -1491,6 +1612,8 @@
           <div class="runner-metric-cell"><span>Dist.</span><strong>${dist} km</strong></div>
           <div class="runner-metric-cell"><span>Allure</span><strong>${pace}</strong></div>
           <div class="runner-metric-cell"><span>Cardio</span><strong>${hr}</strong></div>
+          <div class="runner-metric-cell"><span>Cadence</span><strong>${cadence}</strong></div>
+          <div class="runner-metric-cell"><span>Respect</span><strong>${score}</strong></div>
           <div class="runner-metric-cell"><span>Statut</span><strong>${isStopped ? 'Pause' : (spdNum > 0.8 ? 'Court' : 'Arrêt')}</strong></div>
         </div>
         <div class="runner-card-actions">
@@ -1516,10 +1639,7 @@
   async function cockpitWhistleStart() {
     if (demoMode && sessionData) {
       const wasPaused = hasStartedOnce;
-      sessionData.isRunning = true;
-      if (sessionData.activeBlock && !sessionData.activeBlock.startedAt) {
-        sessionData.activeBlock.startedAt = Date.now();
-      }
+      await changeClock('start');
       hasStartedOnce = true;
       updateDemoAthletesTick(false);
       renderLiveState();
@@ -1531,11 +1651,7 @@
     if (!activeCode || !rtdb || !uid()) return;
     const wasPaused = hasStartedOnce;
     try {
-      const updates = { isRunning: true };
-      if (sessionData && sessionData.activeBlock && !sessionData.activeBlock.startedAt) {
-        updates['activeBlock/startedAt'] = firebase.database.ServerValue.TIMESTAMP;
-      }
-      await rtdb.ref(`coachSessions/${activeCode}`).update(updates);
+      await changeClock('start');
       await pushMessage('whistle', 'start', null);
       hasStartedOnce = true;
       showToast(wasPaused ? '▶ Séance REPRISE !' : '🎺 Coup de sifflet DÉPART envoyé !');
@@ -1547,7 +1663,7 @@
 
   async function cockpitWhistlePause() {
     if (demoMode && sessionData) {
-      sessionData.isRunning = false;
+      await changeClock('pause');
       updateDemoAthletesTick(false);
       renderLiveState();
       showToast('⏸ [DÉMO] Séance en PAUSE — les 12 athlètes s\'arrêtent et soufflent.');
@@ -1557,7 +1673,7 @@
     }
     if (!activeCode || !rtdb || !uid()) return;
     try {
-      await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
+      await changeClock('pause');
       await pushMessage('whistle', 'stop', null);
       showToast('⏸ Séance en PAUSE (chronos figés, les coureurs peuvent souffler / boire).');
       logCockpitEvent('⏸ PAUSE globale');
@@ -1568,11 +1684,7 @@
 
   async function cockpitStopResetBlock() {
     if (demoMode && sessionData) {
-      sessionData.isRunning = false;
-      if (sessionData.activeBlock && sessionData.activeBlock.durationSec) {
-        blockRemainingSec = Number(sessionData.activeBlock.durationSec) || 0;
-        sessionData.activeBlock.startedAt = 0;
-      }
+      await changeClock('reset');
       hasStartedOnce = false;
       updateDemoAthletesTick(false);
       tickTimers();
@@ -1583,12 +1695,8 @@
     }
     if (!activeCode || !rtdb || !uid()) return;
     try {
-      await rtdb.ref(`coachSessions/${activeCode}`).update({ isRunning: false });
+      await changeClock('reset');
       await pushMessage('whistle', 'stop', null);
-      if (sessionData && sessionData.activeBlock && sessionData.activeBlock.durationSec) {
-        blockRemainingSec = Number(sessionData.activeBlock.durationSec) || 0;
-        await rtdb.ref(`coachSessions/${activeCode}/activeBlock/startedAt`).set(0);
-      }
       hasStartedOnce = false;
       tickTimers();
       renderLiveState();
@@ -1665,75 +1773,150 @@
     } catch (_) {}
   }
 
+  function buildReport(code, snapshot) {
+    const duration = Math.floor(readClock(snapshot, serverNow()).elapsedMs / 1000);
+    const runnersEntries = Object.entries(snapshot.runners || {});
+    const runnersArray = runnersEntries.map(([rId, r]) => {
+      const obj = r || {};
+      const spd = Number(obj.speed) || 0;
+      return {
+        id: String(rId),
+        name: String(obj.name || 'Coureur').slice(0, 40),
+        distance: Number((Number(obj.distance) || 0).toFixed(2)),
+        sessionSeconds: Math.round(Number(obj.sessionSeconds ?? duration) || 0),
+        pace: (obj.pace && String(obj.pace) !== '--:--') ? String(obj.pace) : formatPaceFromSpeed(spd),
+        elevationGain: Number((Number(obj.elevationGain) || 0).toFixed(1)),
+        elevationLoss: Number((Number(obj.elevationLoss) || 0).toFixed(1)),
+        finishRank: obj.finishRank != null ? Number(obj.finishRank) : null,
+        stoppedByCoach: obj.stoppedByCoach === true,
+        heartRate: measured(obj.heartRate, 30, 250) ?? 0,
+        cadence: measured(obj.cadence, 1, 300) ?? 0,
+        gapSpeed: Number((Number(obj.gapSpeed) || 0).toFixed(2)),
+        groupId: String(obj.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A',
+        complianceScore: runnerMetrics(obj).complianceScore,
+        targetZoneStatus: String(obj.targetZoneStatus || 'unknown')
+      };
+    });
+    const totalKm = runnersArray.reduce((acc, r) => acc + r.distance, 0);
+    const activeTitle = snapshot.activeBlock && snapshot.activeBlock.title
+      ? `💻 ${snapshot.activeBlock.title}`
+      : (blockQueue.length ? `💻 Séance ${blockQueue.length} blocs` : '💻 Cockpit PC');
+    const ts = new Date(serverNow());
+    return {
+      // Champs unifiés compatibles App Mobile (CoachHistoryScreen) + Portail Web
+      date: ts,
+      endedAt: ts,
+      sessionCode: code,
+      clubId: ctx.clubId || '',
+      clubName: ctx.clubName || 'RunCrew',
+      coachName: ctx.coachName || 'Coach',
+      durationSeconds: duration,
+      durationSec: duration,
+      programLabel: activeTitle,
+      objectiveLabel: selectedGroupLabel ? `🏟️ ${selectedGroupLabel}` : '🔓 Libre',
+      totalRunners: runnersArray.length,
+      runnerCount: runnersArray.length,
+      totalDistanceKm: Number(totalKm.toFixed(2)),
+      runners: runnersArray,
+      source: 'web_cockpit_pc'
+    };
+  }
+
+  const pendingReports = new Map();
+  let ending = false;
+
+  function renderPendingReports() {
+    const setup = $('cockpitSetupView');
+    if (!setup) return;
+    let panel = $('cockpitPendingReports');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'cockpitPendingReports';
+      panel.setAttribute('role', 'status');
+      setup.prepend(panel);
+    }
+    panel.replaceChildren();
+    for (const item of pendingReports.values()) {
+      if (item.owner !== uid()) continue;
+      const row = document.createElement('div');
+      row.textContent = `Live ${item.report.sessionCode} terminé. ` + (item.saving
+        ? 'Archivage en cours…' : 'Archivage non confirmé. Gardez cet onglet ouvert. ');
+      if (!item.saving) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn btn-primary btn-sm';
+        retry.textContent = 'Réessayer l’archivage';
+        retry.addEventListener('click', () => saveReport(item));
+        row.appendChild(retry);
+      }
+      panel.appendChild(row);
+    }
+  }
+
+  async function saveReport(item) {
+    if (item.saving || item.owner !== uid() || demoMode) return;
+    item.saving = true;
+    renderPendingReports();
+    let timeout;
+    try {
+      // Même document en cas de réponse tardive de Firestore ou de nouvel essai.
+      const doc = db.collection('coachHistory').doc(item.owner)
+        .collection('sessions').doc(item.id);
+      await Promise.race([
+        doc.set(item.report),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Délai dépassé')), 12000);
+        })
+      ]);
+    } catch (error) {
+      console.warn('[COCKPIT] Bilan en attente', error?.code || error?.message);
+      showToast('Live terminé. Archivage non confirmé, réessayez dans le cockpit.', true);
+      return;
+    } finally {
+      clearTimeout(timeout);
+      item.saving = false;
+      renderPendingReports();
+    }
+    pendingReports.delete(item.id);
+    renderPendingReports();
+    if (uid() === item.owner) {
+      showToast('Séance archivée dans vos Bilans !');
+      refreshCoachBilans();
+    }
+  }
+
   async function cockpitEndSession() {
-    if (!activeCode || !rtdb || !uid()) return;
+    if (demoMode || ending || !activeCode || !sessionData || !rtdb || !uid()) return;
     if (!confirm('Terminer cette séance pour tous les coureurs et archiver le bilan ?')) return;
     const code = activeCode;
-    const snapshot = sessionData || {};
+    const owner = uid();
+    const ref = rtdb.ref(`coachSessions/${code}`);
+    ending = true;
+    let snapshot;
     try {
-      const runnersEntries = Object.entries(snapshot.runners || {});
-      const runnersArray = runnersEntries.map(([rId, r]) => {
-        const obj = r || {};
-        const spd = Number(obj.speed) || 0;
-        return {
-          id: String(rId),
-          name: String(obj.name || 'Coureur').slice(0, 40),
-          distance: Number((Number(obj.distance) || 0).toFixed(2)),
-          sessionSeconds: Math.round(Number(obj.sessionSeconds || sessionElapsedSec) || 0),
-          pace: (obj.pace && String(obj.pace) !== '--:--') ? String(obj.pace) : formatPaceFromSpeed(spd),
-          elevationGain: Number((Number(obj.elevationGain) || 0).toFixed(1)),
-          elevationLoss: Number((Number(obj.elevationLoss) || 0).toFixed(1)),
-          finishRank: obj.finishRank != null ? Number(obj.finishRank) : null,
-          stoppedByCoach: obj.stoppedByCoach === true,
-          heartRate: Math.round(Number(obj.heartRate) || 0),
-          cadence: Math.round(Number(obj.cadence) || 0),
-          gapSpeed: Number((Number(obj.gapSpeed) || 0).toFixed(2)),
-          groupId: (obj.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A',
-          complianceScore: Number(obj.complianceScore != null ? obj.complianceScore : 100),
-          targetZoneStatus: String(obj.targetZoneStatus || 'unknown')
-        };
-      });
-      const totalKm = runnersArray.reduce((acc, r) => acc + r.distance, 0);
-      const activeTitle = snapshot.activeBlock && snapshot.activeBlock.title
-        ? `💻 ${snapshot.activeBlock.title}`
-        : (blockQueue.length ? `💻 Séance ${blockQueue.length} blocs` : '💻 Cockpit PC');
-      const ts = firebase.firestore.FieldValue.serverTimestamp();
-      await db.collection('coachHistory').doc(uid()).collection('sessions').add({
-        // Champs unifiés compatibles App Mobile (CoachHistoryScreen) + Portail Web
-        date: ts,
-        endedAt: ts,
-        sessionCode: code,
-        clubId: ctx.clubId || '',
-        clubName: ctx.clubName || 'RunCrew',
-        coachName: ctx.coachName || 'Coach',
-        durationSeconds: sessionElapsedSec,
-        durationSec: sessionElapsedSec,
-        programLabel: activeTitle,
-        objectiveLabel: selectedGroupLabel ? `🏟️ ${selectedGroupLabel}` : '🔓 Libre',
-        totalRunners: runnersArray.length,
-        runnerCount: runnersArray.length,
-        totalDistanceKm: Number(totalKm.toFixed(2)),
-        runners: runnersArray,
-        source: 'web_cockpit_pc'
-      });
-    } catch (err) {
-      console.warn('[COCKPIT] Archivage bilan ignoré:', err && err.message);
+      snapshot = await changeClock('finish');
+    } catch (error) {
+      showToast('Clôture du live non confirmée. Vérifiez la séance puis réessayez.', true);
+      return;
+    } finally {
+      ending = false;
     }
-
-    try {
-      await rtdb.ref(`coachSessions/${code}`).update({ isActive: false, isRunning: false });
-      await rtdb.ref(`coachSessions/${code}/messages`).remove().catch(() => {});
-      setTimeout(() => {
-        rtdb.ref(`coachSessions/${code}`).remove().catch(() => {});
-      }, 3500);
-    } catch (_) {}
-
-    detachSession();
-    $('cockpitLiveView').style.display = 'none';
-    $('cockpitSetupView').style.display = 'block';
-    showToast('Séance clôturée et archivée dans vos Bilans !');
-    refreshCoachBilans();
+    const id = snapshot.sessionInstanceId;
+    setTimeout(() => purgeEndedSession(ref, id).catch((e) => {
+      console.warn('[COCKPIT] Purge différée impossible', e?.code);
+    }), 3500);
+    if (activeCode === code && sameSession(sessionData, snapshot)) {
+      rememberSession(null);
+      detachSession();
+      $('cockpitLiveView').style.display = 'none';
+      $('cockpitSetupView').style.display = 'block';
+    }
+    const item = { owner, id, report: buildReport(code, snapshot), saving: false };
+    pendingReports.set(id, item);
+    showToast('Live terminé. Archivage du bilan en cours…');
+    await saveReport(item);
   }
+
 
   // ─── Ciblage Groupe vs 1 Coureur privé (Micro + TTS) ───
   function setTargetedRunner(runnerId, runnerName, focusInput) {
@@ -2097,8 +2280,6 @@
     demoTickCount = 0;
     activeCode = 'DEMOFRANCE';
     hasStartedOnce = true;
-    sessionElapsedSec = 420; // 07:00 déjà écoulées pour un réalisme immédiat
-    sessionRunningSince = Date.now() - (sessionElapsedSec * 1000);
     currentFilter = 'all';
     targetedRunnerId = null;
     targetedRunnerName = '';
@@ -2108,8 +2289,6 @@
     blockQueue = DEMO_SHOWCASE_BLOCKS.map((b) => ({ id: makeId(), ...b }));
     const initialBlock = blockToRtdbPayload(blockQueue[1], 1, true); // Seuil VMA Z4 actif
     blockSeq = 1;
-    lastBlockSeqTracked = 1;
-    blockRemainingSec = Math.max(60, initialBlock.durationSec - 180); // 17:00 restantes
 
     // Initialiser les 12 coureurs aux 4 coins de la France
     demoAthletes = FRANCE_DEMO_ROSTER.map((r, idx) => {
@@ -2138,13 +2317,15 @@
 
     sessionData = {
       coachId: 'demo_coach',
+      accumulatedActiveMs: 420000,
+      startedAtMs: Date.now(),
       coachName: 'Coach Démo',
       isActive: true,
       isRunning: true,
       maxRunners: 60,
       structureName: 'RunCrew Démo France',
       groupName: '4 Coins de la France',
-      activeBlock: initialBlock,
+      activeBlock: { ...initialBlock, accumulatedActiveMs: Math.min(180, Math.max(0, initialBlock.durationSec - 60)) * 1000 },
       runners: {}
     };
 
@@ -2294,6 +2475,8 @@
   window.rcCockpit = {
     syncContext(newCtx) {
       ctx = { ...ctx, ...newCtx };
+      renderPendingReports();
+      restoreAfterReload();
       rebuildGroupSelector();
       loadWebFavorites();
       if (blockQueue.length === 0 && activeTemplateId) {
