@@ -60,7 +60,7 @@
       <span class="eyebrow">Confidentialité</span>
       <h1 class="display">Politique de Confidentialité</h1>
       <p class="lead">Ce que RunCrew collecte, pourquoi, combien de temps, et comment exercer vos droits.</p>
-      <div class="page-meta"><span class="updated">Dernière mise à jour : 18 décembre 2026</span><span class="version-badge">V2.7</span></div>
+      <div class="page-meta"><span class="updated">Dernière mise à jour : 19 décembre 2026</span><span class="version-badge">V2.8</span></div>
     </div>
   </section>
 
@@ -222,6 +222,7 @@
         <tr><td>Authentification sécurisée par OTP</td><td>Email, code OTP temporaire</td><td>Exécution du contrat</td></tr>
         <tr><td>Tracking GPS des sessions</td><td>Position GPS, données d'activité</td><td>Exécution du contrat</td></tr>
         <tr><td>Mesure FC via Bluetooth / Estimations</td><td>Fréquence cardiaque, âge, poids</td><td><strong>Consentement Art. 9.2.a</strong></td></tr>
+        <tr><td>Lieu et relief dans le Studio vidéo</td><td>Un point arrondi du parcours et les références des tuiles de relief</td><td>Consentement à chaque activation</td></tr>
         <tr><td>Partage position live avec le crew</td><td>Position GPS, appartenance au crew</td><td>Consentement + Exécution contrat</td></tr>
         <tr><td>Fonctionnalité SOS d'urgence</td><td>Position GPS instantanée</td><td>Intérêt vital + Exécution contrat</td></tr>
         <tr><td>Vérification et application technique de la restriction de l'Offre Gratuite (1 session/semaine)</td><td>Nombre et horodatage des sessions hebdomadaires</td><td>Intérêt légitime / Exécution du contrat</td></tr>
@@ -264,6 +265,10 @@
 
     <h3>6.6 Analyse par Intelligence Artificielle</h3>
     <p>RunCrew utilise <strong>OpenAI GPT-4o-mini</strong> uniquement à la demande expresse de l'utilisateur. <strong>Aucune donnée personnelle identifiante</strong> (nom, email, UID) n'est transmise, et les données ne sont pas utilisées pour l'entraînement des modèles IA.</p>
+
+    <h3>6.7 Lieu et relief dans le Studio vidéo</h3>
+    <p>Vous pouvez créer une vidéo sans utiliser cette option. Si vous choisissez « Lieu et relief » puis « Afficher », RunCrew recherche la commune située à mi-distance du parcours enregistré et charge le relief de la zone. La fonction utilise la trace de la sortie et ne consulte pas votre position actuelle.</p>
+    <p>La zone privée désactive cette option. « Masquer le lieu » retire la commune et le relief de la vidéo en préparation. Cette action ne rappelle ni les requêtes déjà envoyées ni les vidéos déjà enregistrées ou partagées. Le tracé lui-même peut permettre de reconnaître un lieu.</p>
 
     <!-- SECTION 7 -->
     <h2 id="s7">7. Site Web, Liste d'Attente et Espace Club</h2>
@@ -331,7 +336,8 @@
         <li><strong>Google Cloud / Firebase (Belgique - europe-west1)</strong> : Hébergement de base de données Firestore, Authentification, Stockage, Cloud Functions.</li>
         <li><strong>OpenAI (USA - Data Privacy Framework)</strong> : Analyses sportives à la demande (données anonymisées).</li>
         <li><strong>Twilio / SendGrid (USA - DPF)</strong> : Envoi des emails d'authentification OTP.</li>
-        <li><strong>Cartographie Open-Source (MapLibre, Esri, OpenStreetMap, OpenTopoMap)</strong> : Dalles cartographiques et modèles d'élévation (seule l'adresse IP transite techniquement pour l'acheminement des tuiles, sans création de compte ni profilage).</li>
+        <li><strong>Cartographie (MapLibre, Esri, OpenStreetMap, OpenTopoMap)</strong> — Les fournisseurs de tuiles reçoivent l’adresse IP et les références des tuiles demandées, qui indiquent la zone affichée.</li>
+        <li><strong>Studio vidéo, option Lieu et relief</strong> — Pour chercher la commune, RunCrew envoie un point arrondi au millième de degré à geo.api.gouv.fr dans la zone couvrant la France métropolitaine. En dehors de cette zone ou en cas d’échec, RunCrew sollicite le service de géocodage Android avec le même arrondi. Pour le relief, Amazon Web Services (AWS) reçoit les références de neuf tuiles Mapzen au maximum. Ces services peuvent recevoir votre adresse IP. Cette fonction ne leur transmet ni la trace complète ni le titre de la sortie.</li>
         <li><strong>Google Play Store</strong> : Gestion des abonnements et distribution.</li>
         <li><strong>Vercel Inc. (USA - points de présence en UE)</strong> : Hébergement et diffusion du site web runcrew.fr, journaux techniques.</li>
         <li><strong>Formspree, Inc. (USA)</strong> : Réception et stockage des inscriptions à la liste d'attente du site web.</li>
@@ -343,7 +349,7 @@
     <!-- SECTION 9 -->
     <h2 id="s9">9. Transferts de Données hors Union Européenne</h2>
     <p>Certains sous-traitants (OpenAI, SendGrid, Vercel, Formspree, Google pour la messagerie) sont établis aux États-Unis. Ces transferts sont encadrés par le <strong>Data Privacy Framework UE-USA</strong> (décision d'adéquation du 10 juillet 2023) pour les prestataires qui y sont certifiés et, à défaut ou en complément, par les <strong>Clauses Contractuelles Types (CCT)</strong> de la Commission européenne. Vous pouvez obtenir une copie des garanties applicables sur simple demande à <a class="link" href="mailto:runcrew.app@gmail.com">runcrew.app@gmail.com</a>.</p>
-    <p><strong>Les données principales de RunCrew (profils, sessions, tracés, photos, données cardiaques, données de l'Espace Club) sont hébergées exclusivement en Union Européenne (Belgique).</strong> Seules l'adresse email de la liste d'attente, les journaux techniques du site et les échanges par email transitent par des prestataires américains.</p>
+    <p><strong>Les données principales de RunCrew (profils, sessions, tracés, photos, données cardiaques, données de l'Espace Club) sont hébergées exclusivement en Union Européenne (Belgique).</strong> L’adresse email de la liste d’attente, les journaux techniques du site et les échanges par email transitent par des prestataires américains. Si vous activez « Lieu et relief », les requêtes de tuiles adressées à AWS et, selon le fournisseur du géocodeur Android, la recherche de commune peuvent également être traitées hors de l’Union européenne.</p>
 
     <!-- SECTION 10 -->
     <h2 id="s10">10. Durées de Conservation</h2>
@@ -429,7 +435,7 @@
       <p>Site web : <a href="https://runcrew.fr">https://runcrew.fr</a></p>
     </div>
 
-    <p class="doc-foot">Dernière mise à jour : 18 décembre 2026 — Version 2.7 (conservation des messages vocaux et suppression de compte)</p>
+    <p class="doc-foot">Dernière mise à jour : 19 décembre 2026 — Version 2.8 (option Lieu et relief du Studio vidéo)</p>
     <a class="back" href="/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg> Retour à l'accueil</a>
   </article>
 </main>
