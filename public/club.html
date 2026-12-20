@@ -22,7 +22,7 @@
   <link rel="preload" href="/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/club.css?v=20261214l">
+  <link rel="stylesheet" href="/css/club.css?v=20261220k2">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
   <!-- Firebase SDK Web (compat) : Auth, Firestore, Realtime DB, Storage & Functions -->
@@ -761,7 +761,7 @@
         <div class="tab-head">
           <div>
             <h2>Calendrier des entraînements</h2>
-            <p>Vos athlètes consultent ces séances dans l'application et confirment leur présence en 1 tap.</p>
+            <p>Préparez vos séances hebdomadaires. Retrouvez les blocs sur mobile et faites l’appel au stade.</p>
           </div>
           <button class="btn btn-primary btn-sm" type="button" data-action="openAddSessionModal"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Programmer une séance</button>
         </div>
@@ -1106,7 +1106,7 @@
     <form id="addSessionForm">
       <div class="field">
         <label for="sessionTitle">Intitulé de la séance <span class="req">*</span></label>
-        <input type="text" id="sessionTitle" required placeholder="Ex : VMA 10 × 400 m, sortie longue en colline…">
+        <input type="text" id="sessionTitle" maxlength="120" required placeholder="Ex : VMA 10 × 400 m, sortie longue en colline…">
       </div>
       <div class="form-grid-2">
         <div class="field">
@@ -1123,7 +1123,7 @@
         </div>
         <div class="field">
           <label for="sessionTime">Heure de rendez-vous <span class="req">*</span></label>
-          <input type="text" id="sessionTime" required placeholder="Ex : 18h30">
+          <input type="text" id="sessionTime" pattern="([01]?[0-9]|2[0-3])[:hH][0-5][0-9]" required placeholder="Ex : 18h30">
         </div>
       </div>
       <div class="field">
@@ -1132,10 +1132,48 @@
       </div>
       <div class="field">
         <label for="sessionLocation">Lieu de rendez-vous</label>
-        <input type="text" id="sessionLocation" placeholder="Ex : piste du stade municipal">
+        <input type="text" id="sessionLocation" maxlength="120" placeholder="Ex : piste du stade municipal">
       </div>
-      <button type="submit" class="btn btn-primary submit-btn">Publier au calendrier</button>
+      <div class="field">
+        <label for="sessionWorkout">Contenu sur mobile</label>
+        <select id="sessionWorkout"><option value="">Créneau seul</option><option value="intervals">Composer un fractionné</option></select>
+      </div>
+      <fieldset id="intervalBuilder" class="plan-grid" hidden disabled>
+        <legend>Fractionné personnalisé</legend>
+        <label class="field">Échauffement (min)<input id="planWarmup" type="number" min="5" max="60" value="15" required></label>
+        <label class="field">Répétitions<input id="planReps" type="number" min="1" max="40" value="8" required></label>
+        <label class="field">Effort (s)<input id="planEffort" type="number" min="10" max="1800" value="60" required></label>
+        <label class="field">Récupération (s)<input id="planRecovery" type="number" min="5" max="900" value="60" required></label>
+        <label class="field">Zone d’effort<select id="planZone"><option>Z2</option><option>Z3</option><option selected>Z4</option><option>Z5</option><option>Z6</option></select></label>
+        <label class="field">Retour au calme (min)<input id="planCooldown" type="number" min="5" max="45" value="10" required></label>
+      </fieldset>
+      <div id="workoutPreview" class="plan-preview" aria-live="polite"></div>
+      <button id="submitWorkout" type="submit" class="btn btn-primary submit-btn">Publier au calendrier</button>
     </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalRoll" role="dialog" aria-modal="true" aria-labelledby="rollTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="rollTitle">Feuille d’appel</h3>
+      <button class="btn-modal-close" type="button" data-action="closeModal" data-arg="modalRoll" aria-label="Fermer">&times;</button>
+    </div>
+    <div class="roll-week">
+      <button type="button" id="previousRoll" class="btn btn-outline btn-xs" aria-label="Semaine précédente">←</button>
+      <strong id="rollDate"></strong>
+      <button type="button" id="nextRoll" class="btn btn-outline btn-xs" aria-label="Semaine suivante">→</button>
+    </div>
+    <p class="plan-preview">Utilisez uniquement des pseudos distincts. La dernière liste connue est reprise sans les statuts. Les 8 dernières feuilles sont conservées par créneau.</p>
+    <form id="rollForm" class="field" autocomplete="off">
+      <label for="rollAlias">Ajouter des pseudos, séparés par des virgules</label>
+      <div class="roll-week"><input id="rollAlias" placeholder="Léa, Jules, Sam"><button class="btn btn-outline btn-sm">Ajouter</button></div>
+    </form>
+    <strong id="rollCount" aria-live="polite"></strong>
+    <div id="rollList"></div>
+    <p id="rollError" role="alert"></p>
+    <div class="roll-week"><button id="reloadRoll" class="btn btn-outline btn-sm">Actualiser</button>
+    <button id="saveRoll" class="btn btn-primary btn-sm">Enregistrer l’appel</button></div>
   </div>
 </div>
 
@@ -1322,7 +1360,8 @@
 </footer>
 
 <script src="/js/site.js" defer></script>
-<script src="/js/club.js?v=20261214i" defer></script>
+<script src="/js/club-planning.js?v=20261220k2" defer></script>
+<script src="/js/club.js?v=20261220k2" defer></script>
 <script src="/js/club-cockpit.js?v=20261214l" defer></script>
 </body>
 </html>

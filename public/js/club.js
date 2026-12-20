@@ -416,6 +416,10 @@ function goToAuth(type) {
 
 // ─── Écouteur d'authentification ───
 auth.onAuthStateChanged(async (user) => {
+  rcPlanning.reset();
+  for (const id of ['modalRoll', 'modalAddSession']) $(id).classList.remove('active');
+  sessionsList = [];
+  $('sessionsListContainer').replaceChildren();
   if (user) {
     const hasClub = await loadClubData(user.uid);
     if (!hasClub) {
@@ -872,7 +876,7 @@ function renderCoachesList() {
   const grid = $('coachesListGrid');
   const selectEl = $('sessionCoachSelect');
   grid.innerHTML = '';
-  selectEl.innerHTML = '';
+  selectEl.replaceChildren(new Option(currentClub.contactName || 'Responsable', currentClub.contactName || 'Responsable'));
   $('coachesCount').textContent = coachesList.length;
   $('statCoachesCount').textContent = coachesList.length;
 
@@ -889,6 +893,7 @@ function renderCoachesList() {
   coachesList.forEach((c) => {
     const opt = document.createElement('option');
     opt.value = c.firstname;
+    opt.dataset.coachId = c.id;
     opt.textContent = `${c.firstname}${c.groupName ? ' · ' + c.groupName : ''}`;
     selectEl.appendChild(opt);
 
@@ -1037,13 +1042,10 @@ $('editCoachCodeForm').addEventListener('submit', async (e) => {
 async function fetchSessions() {
   if (!currentClubId) return;
   try {
-    const snap = await db.collection('clubs').doc(currentClubId).collection('sessions').get();
-    sessionsList = [];
-    snap.forEach((doc) => sessionsList.push({ id: doc.id, ...doc.data() }));
-    sessionsList.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    sessionsList = (await rcPlanning.call({action: 'list'})).sessions;
     renderSessionsList();
   } catch (err) {
-    console.error("Erreur chargement séances :", err);
+    showToast('Actualisation du planning impossible.', true);
   }
 }
 
@@ -1076,8 +1078,26 @@ function renderSessionsList() {
           <p>Animée par <strong>${esc(s.coach || '—')}</strong> · ${esc(s.location || 'Lieu à préciser')}</p>
         </div>
       </div>
-      <button class="btn btn-danger btn-xs" type="button" data-session="${esc(s.id)}">Supprimer</button>`;
-    item.querySelector('[data-session]').addEventListener('click', () => deleteSession(s.id));
+      <div class="session-actions"></div>`;
+    if (s.canManage) {
+      const summary = document.createElement('p');
+      summary.textContent = rcPlanning.describe(s.workout);
+      item.querySelector('.session-info').append(summary);
+      const actions = item.querySelector('.session-actions');
+      for (const [label, style, handler] of [
+        ['Contenu', 'btn-outline', () => rcPlanning.prepare(s)],
+        ['Appel', 'btn-primary', () => rcPlanning.openRoll(s)],
+        ['Supprimer', 'btn-danger', () => deleteSession(s)],
+      ]) {
+        if (style === 'btn-danger' && !s.canDelete) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-xs ' + style;
+        button.textContent = label;
+        button.onclick = handler;
+        actions.append(button);
+      }
+    }
     container.appendChild(item);
   });
 }
@@ -1140,65 +1160,17 @@ async function deleteCoach(coachId) {
   }
 }
 
-// ─── Ajout d'une séance ───
-$('addSessionForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const data = {
-    title: $('sessionTitle').value.trim(),
-    day: $('sessionDay').value,
-    time: $('sessionTime').value.trim(),
-    coach: $('sessionCoachSelect').value,
-    location: $('sessionLocation').value.trim(),
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-  };
-  try {
-    if (currentRole === 'coach') {
-      if (!functionsEu) throw new Error('Service indisponible.');
-      const fn = functionsEu.httpsCallable('manageCoachPlanningSession');
-      const res = await fn({
-        action: 'add',
-        title: data.title,
-        day: data.day,
-        time: data.time,
-        coach: data.coach,
-        location: data.location
-      });
-      if (res && res.data && Array.isArray(res.data.sessions)) {
-        sessionsList = res.data.sessions;
-      }
-    } else {
-      const ref = await db.collection('clubs').doc(currentClubId).collection('sessions').add(data);
-      sessionsList.unshift({ id: ref.id, ...data });
-    }
-    renderSessionsList();
-    closeModal('modalAddSession');
-    $('addSessionForm').reset();
-    showToast('Séance ajoutée au calendrier.');
-  } catch (err) {
-    showToast("Erreur lors de la programmation : " + (err && err.message ? err.message : err), true);
-  }
-});
+rcPlanning.init();
 
-async function deleteSession(sessionId) {
-  if (!confirm("Supprimer cette séance du calendrier ?")) return;
+async function deleteSession(slot) {
+  if (!confirm("Supprimer cette séance hebdomadaire et toutes ses feuilles d’appel ?")) return;
   try {
-    if (currentRole === 'coach') {
-      if (!functionsEu) throw new Error('Service indisponible.');
-      const fn = functionsEu.httpsCallable('manageCoachPlanningSession');
-      const res = await fn({ action: 'delete', sessionId });
-      if (res && res.data && Array.isArray(res.data.sessions)) {
-        sessionsList = res.data.sessions;
-      } else {
-        sessionsList = sessionsList.filter((s) => s.id !== sessionId);
-      }
-    } else {
-      await db.collection('clubs').doc(currentClubId).collection('sessions').doc(sessionId).delete();
-      sessionsList = sessionsList.filter((s) => s.id !== sessionId);
-    }
+    const data = await rcPlanning.call({ action: 'delete', sessionId: slot.id, revision: slot.revision });
+    sessionsList = data.sessions;
     renderSessionsList();
     showToast('Séance supprimée.');
   } catch (err) {
-    showToast("Erreur lors de la suppression : " + (err && err.message ? err.message : err), true);
+    showToast(err.message, true);
   }
 }
 
@@ -1618,6 +1590,7 @@ function switchDashTab(tabName) {
   if (currentRole === 'coach' && (tabName === 'coaches' || tabName === 'settings')) {
     tabName = 'cockpit';
   }
+  if (tabName === 'sessions') fetchSessions();
   const map = {
     cockpit: 'tabCockpit',
     coaches: 'tabCoaches',
@@ -1646,10 +1619,11 @@ function openModal(id) {
   if (first) setTimeout(() => first.focus(), 30);
 }
 function closeModal(id) {
+  if (!rcPlanning.canClose(id)) return;
   $(id).classList.remove('active');
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
-function openAddSessionModal() { openModal('modalAddSession'); }
+function openAddSessionModal() { rcPlanning.prepare(); }
 
 document.querySelectorAll('.modal-overlay').forEach((o) => {
   o.addEventListener('click', (e) => { if (e.target === o) closeModal(o.id); });

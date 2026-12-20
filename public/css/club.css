@@ -1657,3 +1657,18 @@ body.cockpit-fullscreen-lock {
 @media (max-width: 980px) {
   .demo-banner-text { display: none; }
 }
+
+/* Planning hebdomadaire et feuille d’appel */
+.plan-grid:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:14px; border:1px solid var(--border-2); border-radius:14px; }
+.plan-grid .field { font-size:.84rem; margin:0; min-width:0; }
+.plan-preview { color:var(--muted); font-size:.9rem; margin:12px 0 16px; white-space:pre-line; }
+.session-actions, .roll-week, .roll-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.roll-week { justify-content:space-between; margin-block:12px; }
+.roll-week input { flex:1; min-width:120px; }
+.roll-row { padding:9px 0; border-bottom:1px solid var(--border); }
+.roll-row span { flex:1; min-width:72px; overflow-wrap:anywhere; }
+.roll-row select { padding:8px; color:inherit; background:var(--surface); border-radius:8px; border:1px solid var(--border-2); }
+.roll-row select.present { color:#29d99d; }
+.roll-row select.absent, #rollError { color:#ff856d; }
+#rollList { overflow:auto; max-height:40vh; margin-block:14px; }
+#modalRoll button:disabled, #submitWorkout:disabled { opacity:.5; cursor:wait; }
