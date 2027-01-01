@@ -186,7 +186,7 @@
               <ul class="plan-features">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>25 sportifs en direct</strong></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 1 accès Coach (code confidentiel)</li>
-                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Code séance modifiable &amp; groupes A/B</li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Code séance modifiable &amp; groupes A/B/C/D</li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Suivi live Europe entière + vocaux</li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 0 € pour vos élèves suivis</li>
               </ul>
@@ -542,7 +542,7 @@
           </article>
           <article class="card pillar-card">
             <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
-            <h3>Séances en parallèle &amp; groupes A/B</h3>
+            <h3>Séances en parallèle &amp; groupes A/B/C/D</h3>
             <p>Chaque entraîneur possède son propre code séance modifiable pour son groupe : le groupe Trail en forêt et le groupe VMA au stade tournent en même temps sans jamais se mélanger.</p>
           </article>
           <article class="card pillar-card">
@@ -673,7 +673,7 @@
             </div>
           </div>
 
-          <p>Les mesures GPS et cardio Bluetooth peuvent être imprécises. Les calories, la puissance calculée, la VO₂max et la forme sont des estimations. Adaptez les consignes au niveau et au ressenti de chaque athlète. Même ciblés, les messages restent accessibles au groupe. Évitez les informations sensibles. Les recommandations sportives ne remplacent pas un avis médical.</p>
+          <p>Les mesures GPS et cardio Bluetooth peuvent être imprécises. Les calories, la puissance calculée, la VO₂max et la forme sont des estimations. Adaptez les consignes au niveau et au ressenti de chaque athlète. C et D et les messages par niveau nécessitent une application athlète à jour. Même ciblés, les messages restent accessibles au groupe. Évitez les informations sensibles. Les recommandations sportives ne remplacent pas un avis médical.</p>
           <!-- Sélecteur de Groupe / Code Séance (évite toute confusion entre code Club global et code Groupe) -->
           <div class="cockpit-group-selector" id="cockpitGroupSelectorWrap">
             <label for="cockpitGroupSelect">👥 Groupe &amp; code séance à animer :</label>
@@ -786,6 +786,12 @@
             </div>
             <button type="button" class="btn btn-outline btn-xs" data-action="refreshCoachBilans"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Actualiser</button>
           </div>
+          <label>Participations par groupe
+            <select id="coachBilansGroup" class="cockpit-target-select">
+              <option value="">Tous, y compris sans groupe</option>
+              <option>A</option><option>B</option><option>C</option><option>D</option>
+            </select>
+          </label>
           <div id="coachBilansList" class="sessions-list">
             <div class="empty-state" style="margin-top:8px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici dès que vous clôturerez une séance.</div>
           </div>
@@ -980,6 +986,9 @@
           <button type="button" class="filter-chip active" data-filter="all" data-action="setCockpitFilter" data-arg="all">Tous</button>
           <button type="button" class="filter-chip" data-filter="A" data-action="setCockpitFilter" data-arg="A">Grp A</button>
           <button type="button" class="filter-chip" data-filter="B" data-action="setCockpitFilter" data-arg="B">Grp B</button>
+          <button type="button" class="filter-chip" data-filter="C" data-action="setCockpitFilter" data-arg="C">Grp C</button>
+          <button type="button" class="filter-chip" data-filter="D" data-action="setCockpitFilter" data-arg="D">Grp D</button>
+          <button type="button" class="filter-chip" data-filter="alert" data-action="setCockpitFilter" data-arg="alert">Alertes</button>
           <button type="button" class="filter-chip" data-filter="stopped" data-action="setCockpitFilter" data-arg="stopped">Stoppés</button>
         </div>
       </div>
@@ -1241,8 +1250,10 @@
           <label for="blkTargetGroup">Groupe ciblé</label>
           <select id="blkTargetGroup">
             <option value="ALL" selected>Tous les sportifs</option>
-            <option value="A">Groupe A (Pro / Confirmés)</option>
-            <option value="B">Groupe B (Loisir / Adapté)</option>
+            <option value="A">Groupe A</option>
+            <option value="B">Groupe B</option>
+            <option value="C">Groupe C</option>
+            <option value="D">Groupe D</option>
           </select>
         </div>
       </div>
@@ -1364,6 +1375,6 @@
 <script src="/js/site.js" defer></script>
 <script src="/js/club-planning.js?v=20261220k2" defer></script>
 <script src="/js/club.js?v=20261220k2" defer></script>
-<script src="/js/club-cockpit.js?v=20261214l" defer></script>
+<script src="/js/club-cockpit.js?v=20270101k6" defer></script>
 </body>
 </html>

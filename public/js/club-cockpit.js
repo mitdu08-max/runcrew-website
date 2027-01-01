@@ -203,8 +203,17 @@
   let blockQueue = [];
   let activeCode = null;
   let sessionRef = null;
+  let workspaceRevision = 0;
+  let closeCurrentLive = null;
+  // Les séances antérieures à K6 peuvent ne pas avoir de clubId.
+  const inWorkspace = data => !data.clubId || data.clubId === ctx.clubId;
   let sessionData = null;
   let blockSeq = 0;
+  const levels = ['A', 'B', 'C', 'D'];
+  const knownGroup = value => {
+    const id = typeof value === 'string' ? value.trim().toUpperCase() : '';
+    return levels.includes(id) ? id : '';
+  };
   let currentFilter = 'all';
   let targetedRunnerId = null;
   let targetedRunnerName = '';
@@ -969,12 +978,13 @@
       if (!r.lat || !r.lng || (Math.abs(r.lat) < 0.001 && Math.abs(r.lng) < 0.001)) return;
       seen.add(r.id);
       const pos = [r.lat, r.lng];
-      validLatLngs.push(pos);
+      const visible = matchesFilter(r);
+      if (visible) validLatLngs.push(pos);
       const color = RUNNER_COLORS[(r.colorIndex || 0) % RUNNER_COLORS.length];
       const initial = (r.name || 'C').trim().charAt(0).toUpperCase();
       const spd = (Number(r.speed) || 0).toFixed(1);
       const pace = formatPaceFromSpeed(Number(r.speed) || 0);
-      const label = `${r.name || 'Coureur'} · ${spd} km/h (${pace}/km)`;
+      const label = `${esc(r.name || 'Coureur')} · ${spd} km/h (${pace}/km)`;
 
       if (!runnerMarkers[r.id]) {
         const icon = L.divIcon({
@@ -1004,7 +1014,15 @@
         }
       }
 
-      if (followedRunnerId === r.id) {
+      // Garder les 400 derniers points du sportif présent, même si masqué.
+      for (const layer of [runnerMarkers[r.id], runnerTrails[r.id]]) {
+        if (layer && visible !== map.hasLayer(layer)) {
+          if (visible) layer.addTo(map);
+          else map.removeLayer(layer);
+        }
+      }
+      if (!visible && followedRunnerId === r.id) stopCockpitFollow();
+      if (visible && followedRunnerId === r.id) {
         map.panTo(pos, { animate: true, duration: 0.5 });
       }
     });
@@ -1037,7 +1055,7 @@
   function cockpitFitBounds() {
     stopCockpitFollow();
     if (!map) return;
-    const pts = Object.values(runnerMarkers).map((m) => m.getLatLng());
+    const pts = Object.values(runnerMarkers).filter(m => map.hasLayer(m)).map(m => m.getLatLng());
     if (pts.length === 0) {
       showToast('Aucune position GPS reçue pour le moment.');
       return;
@@ -1197,6 +1215,7 @@
       structureKind: ctx.structureKind || 'club',
       groupName: ctx.groupName || 'Groupe',
       objective: readSelectedObjective(),
+      clubId: ctx.clubId || '',
       program: { type: 'free', warmupSec: 0, cooldownSec: 0, series: 1, effortSec: 0, recoverySec: 0, distMeters: 0, targetSec: 0, durationSec: 0 }
     };
     if (firstBlock) payload.activeBlock = firstBlock;
@@ -1227,8 +1246,8 @@
         return;
       }
       const val = snap.val() || {};
-      if (val.coachId !== uid()) {
-        showToast('Cette session appartient à un autre compte coach.', true);
+      if (val.coachId !== uid() || !inWorkspace(val)) {
+        showToast('Cette séance appartient à un autre compte ou espace.', true);
         return;
       }
       if (val.isActive === false) {
@@ -1287,10 +1306,11 @@
       $('cockpitSetupView').style.display = 'block';
       if (accessLost) showToast('Accès à la séance interrompu. Vérifiez le compte coach.', true);
     }
+    closeCurrentLive = closeLive;
     attached.on('value', (snap) => {
       if (sessionRef !== attached) return;
       const current = snap.val();
-      if (!current || current.coachId !== uid() || current.isActive === false ||
+      if (!current || current.coachId !== uid() || !inWorkspace(current) || current.isActive === false ||
           (sessionData && !sameSession(current, sessionData))) {
         closeLive(false);
         return;
@@ -1304,6 +1324,11 @@
   }
 
   function detachSession() {
+    closeCurrentLive = null;
+    if (isRecording && !demoMode) {
+      if (mediaRecorder) mediaRecorder.onstop = null;
+      stopPttRecording();
+    }
     if (offsetRef) offsetRef.off('value', updateOffset);
     offsetRef = null;
     if (sessionRef) {
@@ -1361,6 +1386,19 @@
       };
       if (replacement) {
         next.activeBlock.seq = Math.max(replacement.seq, millis(data.activeBlock?.seq) + 1);
+        // Même repère en temps actif que CoachLiveClock.blockFor.
+        const old = data.activeBlock;
+        if (old && levels.includes(replacement.targetGroup)) {
+          const saved = {};
+          for (const id of ['ALL', ...levels]) {
+            if (id === replacement.targetGroup) continue;
+            if (id === (old.targetGroup || 'ALL')) {
+              saved[id] = { ...old, sessionOffsetMs: clock.elapsedMs - clock.blockMs };
+              delete saved[id].parallel;
+            } else if (old.parallel?.[id]) saved[id] = old.parallel[id];
+          }
+          if (Object.keys(saved).length) next.activeBlock.parallel = saved;
+        }
       }
     }
     if (action === 'finish') {
@@ -1432,7 +1470,7 @@
       const snap = await rtdb.ref(`coachSessions/${code}`).once('value');
       const data = snap.val();
       if (demoMode || activeCode) return;
-      if (data?.coachId === uid() && data.isActive === true) attachSession(code);
+      if (data?.coachId === uid() && inWorkspace(data) && data.isActive === true) attachSession(code);
       else rememberSession(null);
     } catch (_) { /* La reprise manuelle reste disponible. */ }
     finally { restoring = false; }
@@ -1498,8 +1536,9 @@
     if ($('cockpitRunnerCount')) $('cockpitRunnerCount').textContent = String(runners.length);
     updateHudMetrics(runners);
     syncTargetDropdown(runners);
+    const visible = runners.filter(matchesFilter);
     updateMapRunners(runners);
-    renderRunnersList(runners);
+    renderRunnersList(runners, visible);
     tickTimers();
   }
 
@@ -1547,6 +1586,11 @@
     if (!sel) return;
     const wanted = targetedRunnerId || '';
     let html = '<option value="">📢 Tout le groupe (tous les écouteurs)</option>';
+    for (const id of levels) {
+      if (wanted === 'group/' + id || runners.some(r => (knownGroup(r.groupId) || 'A') === id)) {
+        html += `<option value="group/${id}" data-name="Groupe ${id}">Groupe ${id}</option>`;
+      }
+    }
     runners.forEach((r) => {
       const spd = (Number(r.speed) || 0).toFixed(1);
       html += `<option value="${esc(r.id)}" data-name="${esc(r.name || 'Coureur')}">🎯 ${esc(r.name || 'Coureur')} (${spd} km/h)</option>`;
@@ -1571,16 +1615,15 @@
     });
   }
 
-  function renderRunnersList(runners) {
+  function matchesFilter(r) {
+    if (levels.includes(currentFilter)) return (knownGroup(r.groupId) || 'A') === currentFilter;
+    if (currentFilter === 'alert') return ['aboveZone', 'belowZone'].includes(r.targetZoneStatus);
+    return currentFilter !== 'stopped' || r.stoppedByCoach === true;
+  }
+
+  function renderRunnersList(runners, filtered) {
     const container = $('cockpitRunnersList');
     if (!container) return;
-
-    const filtered = runners.filter((r) => {
-      if (currentFilter === 'A') return (r.groupId || 'A') === 'A';
-      if (currentFilter === 'B') return (r.groupId || 'A') === 'B';
-      if (currentFilter === 'stopped') return r.stoppedByCoach === true;
-      return true;
-    });
 
     if (filtered.length === 0) {
       container.innerHTML = `<div class="empty-state">${runners.length === 0
@@ -1597,7 +1640,7 @@
       const pace = formatPaceFromSpeed(spdNum);
       const dist = (Number(r.distance) || 0).toFixed(2);
       const { hr, cadence, score } = runnerMetrics(r);
-      const grp = String(r.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+      const grp = knownGroup(r.groupId) || 'A';
       const zStatus = r.targetZoneStatus || 'unknown';
       const zText = r.targetZoneLabel
         || (zStatus === 'inZone' ? '🟢 Dans zone' : zStatus === 'belowZone' ? '🔵 Trop lent' : zStatus === 'aboveZone' ? '🔴 Trop rapide' : '—');
@@ -1612,7 +1655,9 @@
           <div class="runner-ident">
             <span class="runner-dot" style="background:${color}"></span>
             <span class="runner-name">${esc(r.name || 'Coureur')}</span>
-            <button type="button" class="runner-group-pill" data-act="toggleGrp" title="Basculer Groupe A / B">Grp ${grp}</button>
+            <select class="runner-group-pill" data-act="toggleGrp" aria-label="Groupe de ${esc(r.name || 'l’athlète')}">
+              ${levels.map(id => '<option value="' + id + '"' + (id === grp ? ' selected' : '') + '>Grp ' + id + '</option>').join('')}
+            </select>
           </div>
           <span class="runner-zone-pill ${esc(zStatus)}">${esc(isStopped ? '⏸ Stoppé' : zText)}</span>
         </div>
@@ -1637,7 +1682,7 @@
         </div>
       `;
 
-      card.querySelector('[data-act="toggleGrp"]').addEventListener('click', () => toggleRunnerGroup(r.id, grp));
+      card.querySelector('[data-act="toggleGrp"]').addEventListener('change', e => setRunnerGroup(r.id, e.target.value));
       card.querySelector('[data-act="center"]').addEventListener('click', () => focusRunnerOnMap(r.id, r.name));
       card.querySelector('[data-act="stopToggle"]').addEventListener('click', () => isStopped ? restartRunner(r.id, r.name) : stopRunner(r.id, r.name));
       card.querySelector('[data-act="writeTts"]').addEventListener('click', () => {
@@ -1769,8 +1814,8 @@
     }
   }
 
-  async function toggleRunnerGroup(runnerId, currentGrp) {
-    const next = currentGrp === 'A' ? 'B' : 'A';
+  async function setRunnerGroup(runnerId, next) {
+    if (!levels.includes(next) || !sessionData?.runners?.[runnerId]) return;
     if (demoMode && sessionData && sessionData.runners && sessionData.runners[runnerId]) {
       const a = demoAthletes.find((x) => x.id === runnerId);
       if (a) a.group = next;
@@ -1783,7 +1828,10 @@
     try {
       await rtdb.ref(`coachSessions/${activeCode}/runners/${runnerId}`).update({ groupId: next });
       showToast(`Athlète basculé en Groupe ${next}.`);
-    } catch (_) {}
+    } catch (_) {
+      renderLiveState();
+      showToast('Affectation non confirmée.', true);
+    }
   }
 
   function buildReport(code, snapshot) {
@@ -1805,7 +1853,7 @@
         heartRate: measured(obj.heartRate, 30, 250) ?? 0,
         cadence: measured(obj.cadence, 1, 300) ?? 0,
         gapSpeed: Number((Number(obj.gapSpeed) || 0).toFixed(2)),
-        groupId: String(obj.groupId || 'A').toUpperCase() === 'B' ? 'B' : 'A',
+        ...(knownGroup(obj.groupId) ? { groupId: knownGroup(obj.groupId) } : {}),
         complianceScore: runnerMetrics(obj).complianceScore,
         targetZoneStatus: String(obj.targetZoneStatus || 'unknown')
       };
@@ -1850,7 +1898,7 @@
     }
     panel.replaceChildren();
     for (const item of pendingReports.values()) {
-      if (item.owner !== uid()) continue;
+      if (item.owner !== uid() || !inWorkspace(item.report)) continue;
       const row = document.createElement('div');
       row.textContent = `Live ${item.report.sessionCode} terminé. ` + (item.saving
         ? 'Archivage en cours…' : 'Archivage non confirmé. Gardez cet onglet ouvert. ');
@@ -1867,7 +1915,7 @@
   }
 
   async function saveReport(item) {
-    if (item.saving || item.owner !== uid() || demoMode) return;
+    if (item.saving || item.owner !== uid() || !inWorkspace(item.report) || demoMode) return;
     item.saving = true;
     renderPendingReports();
     let timeout;
@@ -1980,6 +2028,8 @@
 
   function setCockpitFilter(filter) {
     currentFilter = filter || 'all';
+    mapAutoFitted = false;
+    stopCockpitFollow();
     document.querySelectorAll('.filter-chip').forEach((b) => {
       b.classList.toggle('active', b.dataset.filter === currentFilter);
     });
@@ -2069,7 +2119,12 @@
       return;
     }
     try {
+      const delivery = { target: targetedRunnerId, name: targetedRunnerName, session: sessionData, code: activeCode };
       pttStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (activeCode !== delivery.code || !sameSession(sessionData, delivery.session)) {
+        pttStream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const chosen = pickAudioMime();
       audioChunks = [];
       mediaRecorder = chosen.mime
@@ -2080,7 +2135,7 @@
       mediaRecorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
       };
-      mediaRecorder.onstop = () => uploadAndSendVocal(chosen.ext, chosen.mime || 'audio/webm');
+      mediaRecorder.onstop = () => uploadAndSendVocal(chosen.ext, chosen.mime || 'audio/webm', delivery);
       mediaRecorder.start();
       isRecording = true;
       pttStartedAt = Date.now();
@@ -2139,7 +2194,10 @@
     if ($('pttTimer')) $('pttTimer').style.display = 'none';
   }
 
-  async function uploadAndSendVocal(ext, mime) {
+  async function uploadAndSendVocal(ext, mime, delivery) {
+    const valid = () => activeCode === delivery.code && sessionData?.isActive &&
+      sameSession(sessionData, delivery.session);
+    if (!valid()) return;
     if (mediaRecorder && mediaRecorder._rcTooShort) {
       showToast('Maintenez le bouton au moins 1 seconde pour parler.');
       return;
@@ -2147,13 +2205,14 @@
     if (!audioChunks.length || !activeCode || !storage || !uid()) return;
     const blob = new Blob(audioChunks, { type: mime });
     audioChunks = [];
-    const target = targetedRunnerId || null;
-    const who = target ? targetedRunnerName : 'tout le groupe';
+    const target = delivery.target || null;
+    const who = target ? delivery.name : 'tout le groupe';
 
     try {
       const ref = storage.ref(`coach_vocals/${uid()}/${Date.now()}.${ext}`);
       await ref.put(blob, { contentType: mime });
       const url = await ref.getDownloadURL();
+      if (!valid()) return;
       await pushMessage('vocal', url, target);
       showToast(`🎙️ Message vocal envoyé à ${who} !`);
       logCockpitEvent(`🎙️ Vocal envoyé → ${who}`);
@@ -2440,7 +2499,11 @@
     const container = $('coachBilansList');
     if (!container || !uid()) return;
     try {
-      const snap = await db.collection('coachHistory').doc(uid()).collection('sessions').limit(40).get();
+      const owner = uid(), revision = workspaceRevision;
+      const snap = await db.collection('coachHistory').doc(owner).collection('sessions').limit(40).get();
+      if (owner !== uid() || revision !== workspaceRevision) return;
+      const selector = $('coachBilansGroup');
+      if (selector) selector.onchange = null;
       if (snap.empty) {
         container.innerHTML = '<div class="empty-state" style="margin-top:8px">Aucune séance archivée pour le moment. Les bilans apparaîtront ici (synchronisés entre PC, tablette et téléphone) dès que vous clôturerez une séance.</div>';
         return;
@@ -2448,37 +2511,52 @@
       const docs = [];
       snap.forEach((doc) => {
         const s = doc.data() || {};
+        if (!inWorkspace(s)) return;
         const rawTs = s.date || s.endedAt;
         const dt = rawTs && rawTs.toDate ? rawTs.toDate() : null;
         docs.push({ id: doc.id, s, ms: dt ? dt.getTime() : 0, dt });
       });
       docs.sort((a, b) => b.ms - a.ms);
 
-      container.innerHTML = '';
-      docs.slice(0, 25).forEach(({ s, dt }) => {
-        const dateStr = dt ? dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Récent';
-        const dur = formatMMSS(s.durationSeconds != null ? s.durationSeconds : (s.durationSec || 0));
-        const runnersArr = Array.isArray(s.runners) ? s.runners : [];
-        const count = s.totalRunners != null ? s.totalRunners : (s.runnerCount != null ? s.runnerCount : runnersArr.length);
-        const computedKm = runnersArr.reduce((acc, r) => acc + (Number(r && r.distance) || 0), 0);
-        const km = Number(s.totalDistanceKm != null ? s.totalDistanceKm : computedKm).toFixed(1);
-        const title = s.programLabel || s.clubName || ctx.clubName || 'Séance Coach';
-        const item = document.createElement('div');
-        item.className = 'session-item';
-        item.innerHTML = `
-          <div class="session-main">
-            <div class="session-date-badge">
-              <div class="session-date-day">${esc(s.sessionCode || 'LIVE')}</div>
-              <div class="session-date-hour">${esc(dur)}</div>
+      const render = () => {
+        container.replaceChildren();
+        if (owner !== uid() || revision !== workspaceRevision) return;
+        const group = knownGroup(selector?.value);
+        let shown = 0;
+        for (const { s, dt } of docs) {
+          if (shown === 25) break;
+          const dateStr = dt ? dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Récent';
+          const dur = formatMMSS(s.durationSeconds != null ? s.durationSeconds : (s.durationSec || 0));
+          const all = Array.isArray(s.runners) ? s.runners : [];
+          const runnersArr = group
+            ? all.filter(r => r?.id && r.id !== 'deleted_user' && knownGroup(r.groupId) === group)
+            : all;
+          if (group && !runnersArr.length) continue;
+          shown++;
+          const count = group ? runnersArr.length : s.totalRunners != null ? s.totalRunners : (s.runnerCount != null ? s.runnerCount : runnersArr.length);
+          const computedKm = runnersArr.reduce((acc, r) => acc + (Number(r && r.distance) || 0), 0);
+          const km = Number(!group && s.totalDistanceKm != null ? s.totalDistanceKm : computedKm).toFixed(1);
+          const title = s.programLabel || s.clubName || ctx.clubName || 'Séance Coach';
+          const item = document.createElement('div');
+          item.className = 'session-item';
+          item.innerHTML = `
+            <div class="session-main">
+              <div class="session-date-badge">
+                <div class="session-date-day">${esc(s.sessionCode || 'LIVE')}</div>
+                <div class="session-date-hour">${esc(dur)}</div>
+              </div>
+              <div class="session-info">
+                <h4>${esc(title)} — ${esc(dateStr)}</h4>
+                <p>🏃 ${count} sportif(s) · 📏 ${km} km cumulés${s.source === 'web_cockpit_pc' ? ' · 💻 Cockpit PC' : ' · 📱 App Mobile'}</p>
+              </div>
             </div>
-            <div class="session-info">
-              <h4>${esc(title)} — ${esc(dateStr)}</h4>
-              <p>🏃 ${count} sportif(s) · 📏 ${km} km cumulés${s.source === 'web_cockpit_pc' ? ' · 💻 Cockpit PC' : ' · 📱 App Mobile'}</p>
-            </div>
-          </div>
-        `;
-        container.appendChild(item);
-      });
+          `;
+          container.appendChild(item);
+        }
+        if (!shown) container.textContent = 'Aucune participation enregistrée pour cette sélection.';
+      };
+      if (selector) selector.onchange = render;
+      render();
     } catch (err) {
       console.warn('[BILANS] Lecture impossible:', err && err.message);
     }
@@ -2487,7 +2565,17 @@
   // ─── API publique branchée sur club.js ───
   window.rcCockpit = {
     syncContext(newCtx) {
-      ctx = { ...ctx, ...newCtx };
+      const next = { ...ctx, ...newCtx };
+      if (['clubId', 'structureKind', 'role'].some(k => next[k] !== ctx[k])) {
+        workspaceRevision++;
+        closeCurrentLive?.(true);
+        if ($('coachBilansList')) $('coachBilansList').replaceChildren();
+        if ($('coachBilansGroup')) {
+          $('coachBilansGroup').onchange = null;
+          $('coachBilansGroup').value = '';
+        }
+      }
+      ctx = next;
       renderPendingReports();
       restoreAfterReload();
       rebuildGroupSelector();
