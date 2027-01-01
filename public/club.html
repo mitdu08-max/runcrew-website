@@ -12,7 +12,7 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:url" content="https://runcrew.fr/club">
   <meta property="og:title" content="Espace Club &amp; Coach RunCrew — Pilotez vos séances en direct">
-  <meta property="og:description" content="Interface dédiée pour vos entraîneurs, logo de votre club, suivi en direct de vos groupes et accès 100 % gratuit pour vos licenciés et élèves.">
+  <meta property="og:description" content="Interface dédiée pour vos entraîneurs, logo de votre club, suivi en direct de vos groupes et accès gratuit de vos sportifs aux séances couvertes.">
   <meta property="og:image" content="https://runcrew.fr/og-image.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -143,7 +143,7 @@
           <div class="section-head">
             <span class="eyebrow">Tarifs transparents</span>
             <h2 class="display" id="pricing-title">Un abonnement pour la structure.<br>Gratuit pour tous vos sportifs.</h2>
-            <p class="lead">Tarifs dégressifs selon le nombre de sportifs suivis. Facturation mensuelle ou annuelle avec facture club.</p>
+            <p class="lead">Tarifs indicatifs par structure. Les montants par sportif supposent un groupe complet. La création de l’espace ne déclenche aucun paiement. Un pilote gratuit, si accordé, ne devient payant qu’avec votre accord exprès. <a class="link-btn" href="/cgv#s9">Conditions Coach et Club</a>.</p>
           </div>
           <div class="billing-switch" role="group" aria-label="Périodicité de facturation">
             <button class="billing-btn active" type="button" id="billMonthlyBtn" data-action="setBillingCycle" data-arg="monthly">Mensuel</button>
@@ -161,7 +161,7 @@
                 <span class="plan-price" data-price-monthly="19,90 €" data-price-annual="199 €">19,90 €</span>
                 <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
               </div>
-              <div class="plan-subprice" data-sub-monthly="Soit 1,99 € / athlète · sans engagement" data-sub-annual="Soit 16,58 € / mois · 2 mois offerts">Soit 1,99 € / athlète · sans engagement</div>
+              <div class="plan-subprice" data-sub-monthly="Soit 1,99 € / athlète" data-sub-annual="Soit 16,58 € / mois · 2 mois offerts">Soit 1,99 € / athlète</div>
               <ul class="plan-features">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>10 sportifs en direct</strong></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 1 accès Coach (code confidentiel)</li>
@@ -182,7 +182,7 @@
                 <span class="plan-price" data-price-monthly="34,90 €" data-price-annual="349 €">34,90 €</span>
                 <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
               </div>
-              <div class="plan-subprice" data-sub-monthly="Soit 1,40 € / athlète · sans engagement" data-sub-annual="Soit 29,08 € / mois · 2 mois offerts">Soit 1,40 € / athlète · sans engagement</div>
+              <div class="plan-subprice" data-sub-monthly="Soit 1,40 € / athlète" data-sub-annual="Soit 29,08 € / mois · 2 mois offerts">Soit 1,40 € / athlète</div>
               <ul class="plan-features">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>25 sportifs en direct</strong></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> 1 accès Coach (code confidentiel)</li>
@@ -204,7 +204,7 @@
                 <span class="plan-price" data-price-monthly="59 €" data-price-annual="590 €">59 €</span>
                 <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
               </div>
-              <div class="plan-subprice" data-sub-monthly="Soit 0,98 € / licencié · sans engagement" data-sub-annual="Soit 49,17 € / mois · 2 mois offerts">Soit 0,98 € / licencié · sans engagement</div>
+              <div class="plan-subprice" data-sub-monthly="Soit 0,98 € / licencié" data-sub-annual="Soit 49,17 € / mois · 2 mois offerts">Soit 0,98 € / licencié</div>
               <ul class="plan-features">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>60 licenciés gratuits</strong></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> <strong>Entraîneurs illimités</strong> (codes perso)</li>
@@ -225,7 +225,7 @@
                 <span class="plan-price" data-price-monthly="89 €" data-price-annual="890 €">89 €</span>
                 <span class="plan-unit" data-unit-monthly="/ mois" data-unit-annual="/ an">/ mois</span>
               </div>
-              <div class="plan-subprice" data-sub-monthly="Soit 0,59 € / licencié · sans engagement" data-sub-annual="Soit 74,17 € / mois · 2 mois offerts">Soit 0,59 € / licencié · sans engagement</div>
+              <div class="plan-subprice" data-sub-monthly="Soit 0,59 € / licencié" data-sub-annual="Soit 74,17 € / mois · 2 mois offerts">Soit 0,59 € / licencié</div>
               <ul class="plan-features">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Jusqu'à <strong>150 licenciés gratuits</strong></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> <strong>Entraîneurs illimités</strong> (ex. 8+ coachs)</li>
@@ -302,7 +302,7 @@
                 <div class="field">
                   <label for="regBillingCycle">Périodicité souhaitée <span class="req">*</span></label>
                   <select id="regBillingCycle" required>
-                    <option value="monthly">Mensuelle (sans engagement)</option>
+                    <option value="monthly">Mensuelle</option>
                     <option value="annual">Annuelle (2 mois offerts · facture club)</option>
                   </select>
                 </div>
@@ -435,9 +435,10 @@
                 </div>
               </div>
 
+              <p class="form-foot">La formule choisie est indicative. Aucun débit à la création. Durée, prix et résiliation dépendent de l’offre que vous acceptez séparément.</p>
               <button type="submit" class="btn btn-primary submit-btn" id="regSubmitBtn">Créer mon espace &amp; générer mes codes</button>
               <div id="regErrorBox" class="error-msg" role="alert"></div>
-              <p class="form-foot"><span>En créant votre espace, vous acceptez les <a class="link-btn" href="/cgu">CGU</a>, les <a class="link-btn" href="/cgv">CGV</a> et la <a class="link-btn" href="/privacy">politique de confidentialité</a>.</span></p>
+              <p class="form-foot"><span>En créant votre espace, vous acceptez les <a class="link-btn" href="/cgu">CGU</a>, les <a class="link-btn" href="/cgv">CGV</a> et prenez connaissance de la <a class="link-btn" href="/privacy">politique de confidentialité</a>.</span></p>
             </form>
           </div>
 
@@ -537,7 +538,7 @@
           <article class="card pillar-card">
             <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></div>
             <h3>Suivi live aux 4 coins de l'Europe</h3>
-            <p>Au bord de la piste comme à distance, visualisez en direct la position, l'allure, le cardio et les zones cibles de vos athlètes et envoyez des consignes vocales.</p>
+            <p>Au bord de la piste comme à distance, visualisez en direct la position, l’allure, le cardio si autorisé et disponible, et les zones cibles de vos athlètes et envoyez des consignes vocales.</p>
           </article>
           <article class="card pillar-card">
             <div class="pillar-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></div>
@@ -563,7 +564,7 @@
         <div class="faq">
           <details>
             <summary>Nos licenciés ou élèves doivent-ils payer un abonnement RunCrew ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Non. L'accès aux séances de votre club ou de votre coaching est <strong>100 % gratuit</strong> pour vos sportifs dès lors que la structure est abonnée. S'ils souhaitent ensuite utiliser les fonctions solo avancées pour leurs sorties personnelles, ils peuvent prendre leur propre abonnement Sportif.</p></div>
+            <div class="answer"><p>Non. Vos sportifs rejoignent <strong>gratuitement</strong> les séances couvertes par votre abonnement ou votre pilote gratuit. S'ils souhaitent ensuite utiliser les fonctions solo avancées pour leurs sorties personnelles, ils peuvent prendre leur propre abonnement Premium.</p></div>
           </details>
           <details>
             <summary>Comment un entraîneur passe-t-il en interface Coach dans l'application ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
@@ -575,11 +576,11 @@
           </details>
           <details>
             <summary>Y a-t-il une limite au nombre d'entraîneurs dans un club ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Non ! Les formules <strong>Club 60</strong> et <strong>Club 150</strong> incluent les <strong>entraîneurs illimités</strong> (2, 5, 8 entraîneurs ou plus) sans surcoût, chacun avec son code personnel et son groupe.</p></div>
+            <div class="answer"><p>Non ! Les formules <strong>Club 60</strong> et <strong>Club 150</strong> incluent les <strong>entraîneurs illimités</strong> (2, 5, 8 entraîneurs ou plus) sans surcoût, chacun avec son code personnel et son groupe. Gardez les codes de séance confidentiels. Le code sert à rejoindre la séance. Chaque athlète accède à ses propres mesures. Seul le coach propriétaire peut consulter les mesures du groupe en direct.</p></div>
           </details>
           <details>
             <summary>Où sont hébergées nos données ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer"><p>Toutes les données sont hébergées en Europe (Google Cloud / Firebase, Belgique) et ne sont jamais revendues. Détails complets dans notre <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
+            <div class="answer"><p>L’historique est conservé dans l’Union européenne (Firestore eur3), les fonctions sont exécutées en Belgique (europe-west1) et le direct passe par les États-Unis (Realtime Database us-central1). Détails complets dans notre <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
           </details>
         </div>
       </div>
@@ -672,6 +673,7 @@
             </div>
           </div>
 
+          <p>Les mesures GPS et cardio Bluetooth peuvent être imprécises. Les calories, la puissance calculée, la VO₂max et la forme sont des estimations. Adaptez les consignes au niveau et au ressenti de chaque athlète. Même ciblés, les messages restent accessibles au groupe. Évitez les informations sensibles. Les recommandations sportives ne remplacent pas un avis médical.</p>
           <!-- Sélecteur de Groupe / Code Séance (évite toute confusion entre code Club global et code Groupe) -->
           <div class="cockpit-group-selector" id="cockpitGroupSelectorWrap">
             <label for="cockpitGroupSelect">👥 Groupe &amp; code séance à animer :</label>
@@ -916,7 +918,7 @@
       <div class="warroom-hud-inline">
         <span title="Vitesse moyenne groupe">⚡ <strong id="cockpitHudAvgSpeed">0.0 km/h</strong></span>
         <span title="Distance cumulée">📏 <strong id="cockpitHudTotalDist">0.00 km</strong></span>
-        <span title="Cardio moyen">❤️ <strong id="cockpitHudAvgHr">-- bpm</strong></span>
+        <span title="Moyenne des mesures cardio disponibles, hors valeurs absentes">❤️ <strong id="cockpitHudAvgHr">-- bpm</strong></span>
         <span title="Coureurs dans leur zone VMA">🎯 <strong id="cockpitHudInZone">0/0</strong></span>
       </div>
     </div>
@@ -1347,7 +1349,7 @@
       </div>
     </div>
     <ul class="footer-eco" aria-label="Engagements">
-      <li><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> Hébergé en Europe (Belgique)</li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> Historique dans l’UE · direct aux États-Unis</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Zéro tracker publicitaire</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Données jamais revendues</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Analyses IA uniquement à la demande</li>

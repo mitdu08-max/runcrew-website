@@ -64,20 +64,21 @@
         "publisher": { "@id": "https://runcrew.fr/#org" },
         "offers": [
           { "@type": "Offer", "name": "Gratuit", "price": "0", "priceCurrency": "EUR" },
-          { "@type": "Offer", "name": "Premium", "price": "6.99", "priceCurrency": "EUR", "description": "Abonnement mensuel, 7 jours d'essai gratuit" }
+          { "@type": "Offer", "name": "Premium", "price": "6.99", "priceCurrency": "EUR", "description": "Tarif mensuel indicatif en France" },
+          { "@type": "Offer", "name": "Premium annuel", "price": "59.99", "priceCurrency": "EUR", "description": "Tarif annuel indicatif en France, en un versement" }
         ]
       },
       {
         "@type": "FAQPage",
         "mainEntity": [
           { "@type": "Question", "name": "Quand sera lancée l'application RunCrew ?", "acceptedAnswer": { "@type": "Answer", "text": "RunCrew est en phase finale de développement. Le lancement sur Google Play est prévu très prochainement. Inscris-toi à la liste d'attente pour être prévenu en priorité." } },
-          { "@type": "Question", "name": "RunCrew est-elle payante ?", "acceptedAnswer": { "@type": "Answer", "text": "Une offre gratuite permet d'enregistrer une session par semaine avec le live tracking et le SOS. L'abonnement Premium (6,99 €/mois, 7 jours d'essai) débloque les sessions illimitées, les capteurs Bluetooth, les analyses IA et les statistiques avancées. L'application reste gratuite pour les supporters." } },
+          { "@type": "Question", "name": "RunCrew est-elle payante ?", "acceptedAnswer": { "@type": "Answer", "text": "Après 7 jours de découverte sans débit automatique, tu peux enregistrer une séance gratuite par semaine. Premium propose les séances illimitées à partir de la souscription. En France, les tarifs indicatifs sont de 6,99 € par mois ou 59,99 € par an. Vérifie le prix et la période avant de confirmer sur Google Play. Le suivi reste gratuit pour tes supporters." } },
           { "@type": "Question", "name": "Sur quelles plateformes RunCrew est-elle disponible ?", "acceptedAnswer": { "@type": "Answer", "text": "RunCrew sort d'abord sur Android via Google Play. Une version iOS est prévue ensuite." } },
-          { "@type": "Question", "name": "Comment fonctionne le suivi en direct par mon crew ?", "acceptedAnswer": { "@type": "Answer", "text": "Tu invites tes proches avec un code unique à 6 caractères. Pendant ta course, ils voient ta position, ta distance, ton allure et tes données cardiaques sur une carte en temps réel." } },
-          { "@type": "Question", "name": "Mes données personnelles sont-elles protégées ?", "acceptedAnswer": { "@type": "Answer", "text": "Tes données ne sont jamais vendues et sont hébergées dans l'Union européenne (Belgique, Google Cloud / Firebase). Les zones de confidentialité masquent ta position autour de chez toi avant qu'elle quitte ton téléphone, et tu peux supprimer ton compte directement depuis l'application." } },
+          { "@type": "Question", "name": "Comment fonctionne le suivi en direct par mon crew ?", "acceptedAnswer": { "@type": "Answer", "text": "Toute personne ayant le lien ou le code peut suivre ta position et tes performances sur le Web, même hors de ton Crew. Le partage de ta fréquence cardiaque est désactivé par défaut et se choisit séparément à chaque départ." } },
+          { "@type": "Question", "name": "Mes données personnelles sont-elles protégées ?", "acceptedAnswer": { "@type": "Answer", "text": "Ton historique est conservé dans l’Union européenne (Firestore eur3). Les fonctions tournent en Belgique (europe-west1) et le direct passe par les États-Unis (Realtime Database us-central1). La zone privée masque certains points du suivi. Elle ne bloque pas tous les envois de coordonnées, notamment en cas de SOS." } },
           { "@type": "Question", "name": "Puis-je tester RunCrew avant le lancement officiel ?", "acceptedAnswer": { "@type": "Answer", "text": "Oui, un programme beta est ouvert à un nombre limité de runners. Écris à runcrew.app@gmail.com pour demander un accès." } },
           { "@type": "Question", "name": "RunCrew consomme-t-elle beaucoup de batterie ?", "acceptedAnswer": { "@type": "Answer", "text": "Sur une course d'une heure, la consommation est comparable aux principales applications de running. Un guide de compatibilité explique les réglages à faire sur certains téléphones Android." } },
-          { "@type": "Question", "name": "Comment connecter mes capteurs de fréquence cardiaque ?", "acceptedAnswer": { "@type": "Answer", "text": "RunCrew se connecte en Bluetooth Low Energy aux ceintures pectorales, brassards optiques et montres compatibles, depuis l'écran de préparation de séance." } }
+          { "@type": "Question", "name": "Comment connecter mes capteurs de fréquence cardiaque ?", "acceptedAnswer": { "@type": "Answer", "text": "Depuis la préparation de séance, connecte un capteur Bluetooth Low Energy compatible. L’autorisation Bluetooth du téléphone et ton accord au traitement cardio sont distincts. Il faut un choix supplémentaire pour partager ton cardio avec les spectateurs." } }
         ]
       }
     ]
@@ -191,21 +192,21 @@
 
         <form class="email-form" action="https://europe-west1-runcrew-89257.cloudfunctions.net/joinWaitlist" method="POST" data-waitlist>
           <label class="sr-only" for="email-hero">Ton adresse email</label>
-          <input id="email-hero" type="email" name="email" placeholder="Ton email" autocomplete="email" required>
+          <input id="email-hero" aria-describedby="info-hero" type="email" name="email" placeholder="Ton email" autocomplete="email" required>
           <input class="gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
           <input type="hidden" name="source" value="hero">
           <button class="btn btn-primary" type="submit">Rejoindre la liste <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </form>
         <p class="form-status" role="status" aria-live="polite"></p>
-        <p class="form-note">Aucun spam. Un seul email : celui du lancement sur Google Play.</p>
+        <p class="form-note" id="info-hero">En t’inscrivant, tu acceptes un courriel de RunCrew au lancement. Email, source, date, IP et navigateur sont enregistrés dans Firestore (UE, eur3) via une fonction en Belgique (europe-west1). <a href="/privacy#s7" style="text-decoration:underline">Confidentialité et retrait à tout moment</a>.</p>
         <!-- LANCEMENT GOOGLE PLAY : remplacer le formulaire ci-dessus par ce bloc (badge officiel à déposer dans /img/badges/, voir README).
         <p class="store-badges"><a href="https://play.google.com/store/apps/details?id=fr.runcrew.app" rel="noopener"><img src="/img/badges/google-play-badge-fr.png" alt="Disponible sur Google Play" width="155" height="60" loading="lazy"></a></p>
         -->
 
         <ul class="hero-facts" aria-label="En bref">
           <li><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg> Suivi en direct par tes proches</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> SOS en 3 secondes</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Données hébergées en Europe</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> SOS · maintien 3 s</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Historique dans l’UE · direct aux États-Unis</li>
         </ul>
       </div>
 
@@ -374,8 +375,8 @@
           <h3 class="display">Courir entouré</h3>
           <p class="lead">Tes proches te suivent sur une carte en temps réel et t'envoient des encouragements que tu reçois pendant l'effort — pas le soir sur un réseau social.</p>
           <ul class="features">
-            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg></span><div><strong>Live tracking</strong><span>Position, allure, distance et fréquence cardiaque partagées en direct avec ton crew.</span></div></li>
-            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span><div><strong>Un code, ton crew</strong><span>Tu invites qui tu veux avec un code à 6 caractères. L'app est gratuite pour tes supporters.</span></div></li>
+            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg></span><div><strong>Live tracking</strong><span>Position, allure et distance en direct. Cardio sur accord séparé.</span></div></li>
+            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span><div><strong>Un code, ton crew</strong><span>Toute personne disposant du code à 8 caractères ou du lien peut suivre ton direct gratuitement. Partage-les avec soin.</span></div></li>
             <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg></span><div><strong>Encouragements live</strong><span>Messages, réactions, vocaux. Un mot au bon moment change les trois derniers kilomètres.</span></div></li>
             <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span><div><strong>Le fil du crew</strong><span>Les sorties de tes proches, leur tracé, et un bouton « Encourager » pour leur rendre la pareille.</span></div></li>
           </ul>
@@ -456,7 +457,7 @@
             <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"/></svg></span><div><strong>Capteurs Bluetooth</strong><span>Ceintures, brassards et montres compatibles : télémétrie cardiaque continue, zones et dérive.</span></div></li>
             <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg></span><div><strong>Statistiques qui parlent</strong><span>Distance, allure, durée, dénivelé, fréquence, volume : tes indicateurs suivis semaine après semaine.</span></div></li>
             <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span><div><strong>Bilan de progression</strong><span>Une analyse IA lancée à la demande — jamais automatique — qui croise tes données et ton ressenti.</span></div></li>
-            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg></span><div><strong>Revivre la sortie</strong><span>Le tracé coloré par l'allure, le profil du parcours et ton cœur seconde par seconde, pour chaque sortie.</span></div></li>
+            <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg></span><div><strong>Revivre la sortie</strong><span>Le tracé, le profil du parcours et les mesures cardiaques autorisées et disponibles.</span></div></li>
           </ul>
         </div>
         <div class="pillar-visual" aria-hidden="true">
@@ -485,19 +486,19 @@
       <div class="reveal">
         <span class="eyebrow">Sécurité</span>
         <h2 class="display" id="sec-title">Ton crew veille.<br>À chaque foulée.</h2>
-        <p class="lead" style="margin-top:18px">Que tu partes à 6 h du matin ou à la tombée de la nuit, RunCrew garde un œil sur toi. Si quelque chose ne va pas, les bonnes personnes le savent tout de suite, et savent où tu es.</p>
+        <p class="lead" style="margin-top:18px">Le SOS tente de prévenir tes proches. Vérifie la transmission et appelle directement les secours en cas d’urgence.</p>
         <div class="sec-extra">
-          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg> Zones de confidentialité</strong>Ta position est masquée dans un rayon de 500 m autour de chez toi, directement sur ton téléphone.</div>
-          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg> Télémétrie continue</strong>Satellites, capteur cardio, altitude et météo, visibles en permanence dans le cockpit.</div>
-          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-ghost"/></svg> Mode incognito</strong>Cours sans partager ta position ni prévenir tes supporters. Le SOS, lui, reste actif.</div>
-          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg> Fiable écran verrouillé</strong>Conçu pour tourner en arrière-plan. <a href="/compatibilite" style="text-decoration:underline;text-underline-offset:3px">Guide de compatibilité Android</a>.</div>
+          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg> Zones de confidentialité</strong>Masque certains points du direct. Le SOS peut transmettre ta position, même en zone privée.</div>
+          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg> Mesures en direct</strong>GPS, altitude, météo et cardio selon les autorisations et les données disponibles.</div>
+          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-ghost"/></svg> Mode incognito</strong>Ton Crew ne reçoit pas d’annonce de départ. Le lien et le code permettent toujours de te suivre.</div>
+          <div><strong><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg> Écran verrouillé</strong>Le suivi en arrière-plan dépend du téléphone et des réglages de batterie. <a href="/compatibilite" style="text-decoration:underline;text-underline-offset:3px">Guide de compatibilité Android</a>.</div>
         </div>
       </div>
       <div class="reveal">
         <ol class="steps">
-          <li class="step"><span class="n">1</span><div><h3>Déclenchement</h3><p>Maintiens le bouton SOS 3 secondes, ou appuie 8 fois rapidement sur « volume bas » — sans sortir le téléphone de la poche.</p></div></li>
-          <li class="step"><span class="n">2</span><div><h3>Position envoyée</h3><p>Ta position GPS exacte, ta dernière allure et l'heure sont transmises à ton crew d'urgence.</p></div></li>
-          <li class="step"><span class="n">3</span><div><h3>Crew alerté</h3><p>Notification immédiate sur leurs téléphones, avec le lien vers la carte en direct pour te retrouver.</p></div></li>
+          <li class="step"><span class="n">1</span><div><h3>Déclenchement</h3><p>Maintiens le bouton SOS 3 secondes, ou appuie 8 fois rapidement sur « volume bas » si le raccourci est activé et ton téléphone compatible.</p></div></li>
+          <li class="step"><span class="n">2</span><div><h3>Tentative d’envoi</h3><p>Le SOS tente d’envoyer ta position disponible et l’heure de l’alerte à ton Crew.</p></div></li>
+          <li class="step"><span class="n">3</span><div><h3>Réception</h3><p>Le réseau et les réglages des appareils peuvent empêcher la réception. L’alarme locale ne la confirme pas.</p></div></li>
         </ol>
         <p class="notice"><strong>RunCrew ne remplace pas les secours.</strong> En cas d'urgence vitale, compose le 15, le 18 ou le 112. La fiabilité des alertes dépend du réseau et des réglages batterie de ton téléphone.</p>
       </div>
@@ -510,11 +511,11 @@
       <div class="reveal">
         <span class="eyebrow">Espace Clubs, Assos &amp; Coachs Indépendants</span>
         <h2 class="display" id="clubs-title">Pilotez vos séances<br>en direct.</h2>
-        <p class="lead" style="margin-top:18px">Club FFA, association running ou coach sportif indépendant : inscrivez votre structure avec votre logo sur runcrew.fr, attribuez un code confidentiel à chaque entraîneur, et offrez un accès <strong>100 % gratuit</strong> à tous vos licenciés et élèves.</p>
+        <p class="lead" style="margin-top:18px">Club FFA, association running ou coach sportif indépendant : inscrivez votre structure avec votre logo sur runcrew.fr, attribuez un code confidentiel à chaque entraîneur, et permettez à vos licenciés et élèves de rejoindre les séances couvertes <strong>gratuitement</strong>.</p>
         <ul class="club-points">
           <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span><div><strong>Un code confidentiel par entraîneur</strong><span>Coachs illimités en club : chacun active son interface Coach dans RunCrew et gère son propre code séance modifiable.</span></div></li>
           <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span><div><strong>Séances en parallèle &amp; groupes</strong><span>Groupe Trail en forêt et groupe VMA au stade au même moment, sans mélanger les athlètes ni les chronos.</span></div></li>
-          <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></span><div><strong>Suivi live aux 4 coins de l'Europe</strong><span>Allure, cardio, position et consignes vocales en direct pour 10 à 150 sportifs selon votre formule.</span></div></li>
+          <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></span><div><strong>Suivi live aux 4 coins de l'Europe</strong><span>Position, allure et consignes vocales selon le réseau. Cardio avec consentement et capteur compatible. De 10 à 150 sportifs selon la formule.</span></div></li>
           <li><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg></span><div><strong>0 € pour vos licenciés &amp; élèves</strong><span>Vos sportifs rejoignent vos séances gratuitement — et vous gardez 100 % de liberté sur vos licences ou tarifs de coaching.</span></div></li>
         </ul>
         <div class="club-actions">
@@ -522,7 +523,7 @@
           <a class="btn btn-ink" href="/club">Découvrir l'Espace Club &amp; Coach <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           <a class="link" href="/club?action=login">Déjà inscrit ? Se connecter</a>
         </div>
-        <p class="muted" style="margin-top:16px;font-size:0.9rem">Formules Coach dès 19,90 €/mois · Clubs dès 59 €/mois (coachs illimités) · 0 € pour vos adhérents.</p>
+        <p class="muted" style="margin-top:16px;font-size:0.9rem">Tarifs indicatifs dès 19,90 €/mois pour un coach et 59 €/mois pour un club. Un pilote gratuit, si accordé, ne devient payant qu’avec votre accord exprès. <a href="/cgv#s9" style="text-decoration:underline">Conditions Coach et Club</a>.</p>
       </div>
       <div class="reveal" aria-hidden="true">
         <div class="dash">
@@ -568,14 +569,15 @@
         <div class="card plan featured">
           <span class="name" style="color:var(--orange)">Premium</span>
           <div class="num price">6,99 €<small>/ mois</small></div>
+          <p>Ou 59,99 € par an en un versement. Tarifs indicatifs en France, à vérifier sur Google Play avant achat.</p>
           <ul>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Sessions illimitées</li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Capteurs cardio Bluetooth et télémétrie</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Coach du jour, analyses et bilans IA illimités</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Coach du jour, analyses et bilans IA selon disponibilité</li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Statistiques avancées, historique complet, export GPX</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Crew illimité</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Suivi par ton Crew</li>
           </ul>
-          <p class="foot">7 jours d'essai gratuit · résiliable à tout moment depuis Google Play · <a href="/cgv" style="text-decoration:underline">CGV</a></p>
+          <p class="foot">7 jours de découverte sans débit automatique · abonnement résiliable à tout moment depuis Google Play · <a href="/cgv" style="text-decoration:underline">CGV</a></p>
         </div>
       </div>
     </div>
@@ -623,7 +625,7 @@
         </details>
         <details>
           <summary>RunCrew est-elle payante ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-          <div class="answer"><p>L'offre gratuite permet d'enregistrer une session par semaine avec le live tracking, les encouragements et le SOS. L'abonnement Premium (6,99 €/mois, après 7 jours d'essai gratuit) débloque les sessions illimitées, les capteurs Bluetooth, les analyses IA et les statistiques avancées. Il se résilie à tout moment depuis Google Play.</p><p>L'application reste 100 % gratuite pour tes supporters.</p></div>
+          <div class="answer"><p>Après 7 jours de découverte sans débit automatique, tu peux enregistrer une séance gratuite par semaine. Premium propose les séances illimitées à partir de la souscription. En France, les tarifs indicatifs sont de 6,99 € par mois ou 59,99 € par an. Vérifie le prix et la période avant de confirmer sur Google Play. Le suivi reste gratuit pour tes supporters.</p></div>
         </details>
         <details>
           <summary>Sur quelles plateformes RunCrew est-elle disponible ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
@@ -631,11 +633,11 @@
         </details>
         <details>
           <summary>Comment fonctionne le suivi en direct par mon crew ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-          <div class="answer"><p>Tu invites tes proches avec un code unique à 6 caractères. Pendant ta course, ils voient sur une carte en temps réel ta position, ta distance, ton allure et, si tu portes un capteur, ta fréquence cardiaque. Ils peuvent t'écrire ou t'envoyer un encouragement que tu reçois pendant l'effort.</p></div>
+          <div class="answer"><p>Toute personne ayant le lien ou le code peut suivre ta position et tes performances sur le Web, même hors de ton Crew. Le partage de ta fréquence cardiaque est désactivé par défaut et se choisit séparément à chaque départ.</p></div>
         </details>
         <details>
           <summary>Mes données personnelles sont-elles protégées ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-          <div class="answer"><p>Tes données ne sont jamais vendues et sont hébergées dans l'Union européenne (Belgique, Google Cloud / Firebase). Les zones de confidentialité masquent ta position autour de chez toi avant même qu'elle quitte ton téléphone, le partage en direct s'efface à la fin de chaque séance, et tu peux supprimer ton compte directement depuis l'application. Le détail est dans la <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
+          <div class="answer"><p>Ton historique est conservé dans l’Union européenne (Firestore eur3). Les fonctions tournent en Belgique (europe-west1) et le direct passe par les États-Unis (Realtime Database us-central1). La zone privée masque certains points du suivi. Elle ne bloque pas tous les envois de coordonnées, notamment en cas de SOS. Voir la <a href="/privacy" style="text-decoration:underline">politique de confidentialité</a>.</p></div>
         </details>
         <details>
           <summary>Puis-je tester RunCrew avant le lancement officiel ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
@@ -647,7 +649,7 @@
         </details>
         <details>
           <summary>Comment connecter mes capteurs de fréquence cardiaque ? <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-          <div class="answer"><p>RunCrew se connecte en Bluetooth Low Energy aux ceintures pectorales (Polar, Garmin…), aux brassards optiques et aux montres compatibles, depuis l'écran de préparation de séance. Les données cardiaques sont enregistrées à la seconde et partagées en direct avec ton crew.</p></div>
+          <div class="answer"><p>Depuis la préparation de séance, connecte un capteur Bluetooth Low Energy compatible. L’autorisation Bluetooth du téléphone et ton accord au traitement cardio sont distincts. Il faut un choix supplémentaire pour partager ton cardio avec les spectateurs.</p></div>
         </details>
       </div>
     </div>
@@ -658,7 +660,7 @@
     <div class="container band-grid">
       <div class="reveal">
         <h2 class="display" id="liste-title">Sois parmi les premiers.</h2>
-        <p class="lead" style="margin-top:18px">Inscris-toi et reçois l'annonce du lancement sur Google Play. Les early adopters ont un accès prioritaire à la beta.</p>
+        <p class="lead" style="margin-top:18px">Inscris-toi et reçois l'annonce du lancement sur Google Play. Pour tester la bêta, fais une demande séparée.</p>
         <ul class="stores" aria-label="Disponibilité">
           <li><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg> Bientôt sur Google Play</li>
           <!-- LANCEMENT GOOGLE PLAY : remplacer la ligne ci-dessus par
@@ -670,13 +672,13 @@
       <div class="reveal">
         <form class="email-form" action="https://europe-west1-runcrew-89257.cloudfunctions.net/joinWaitlist" method="POST" data-waitlist>
           <label class="sr-only" for="email-band">Ton adresse email</label>
-          <input id="email-band" type="email" name="email" placeholder="Ton email" autocomplete="email" required>
+          <input id="email-band" aria-describedby="info-band" type="email" name="email" placeholder="Ton email" autocomplete="email" required>
           <input class="gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
           <input type="hidden" name="source" value="bas-de-page">
           <button class="btn btn-primary" type="submit">Rejoindre la liste</button>
         </form>
         <p class="form-status" role="status" aria-live="polite"></p>
-        <p class="form-note">Aucun spam. Un seul email, celui du lancement. Tu veux tester avant tout le monde ? <a href="mailto:runcrew.app@gmail.com?subject=Demande%20beta%20RunCrew" style="text-decoration:underline">Demande un accès beta</a>.</p>
+        <p class="form-note" id="info-band">En t’inscrivant, tu acceptes un courriel de RunCrew au lancement. Email, source, date, IP et navigateur sont enregistrés dans Firestore (UE, eur3) via une fonction en Belgique (europe-west1). <a href="/privacy#s7" style="text-decoration:underline">Confidentialité et retrait à tout moment</a>. Tu veux tester avant tout le monde ? <a href="mailto:runcrew.app@gmail.com?subject=Demande%20beta%20RunCrew" style="text-decoration:underline">Demande un accès beta</a>.</p>
       </div>
     </div>
   </section>
@@ -722,7 +724,7 @@
       </div>
     </div>
     <ul class="footer-eco" aria-label="Engagements">
-      <li><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> Hébergé en Europe (Belgique)</li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> Historique dans l’UE · direct aux États-Unis</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Zéro tracker publicitaire</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Données jamais revendues</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Analyses IA uniquement à la demande</li>

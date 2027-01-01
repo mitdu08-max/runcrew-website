@@ -97,7 +97,7 @@
     select(0);
   }
 
-  /* ---- Formulaires liste d'attente (Formspree, sans rechargement) ---- */
+  /* ---- Formulaires liste d'attente (joinWaitlist, sans rechargement) ---- */
   doc.querySelectorAll("form[data-waitlist]").forEach(function (form) {
     var status = form.parentElement.querySelector(".form-status");
     var btn = form.querySelector("button[type=submit]");

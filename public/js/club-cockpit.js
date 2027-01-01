@@ -1,4 +1,4 @@
-/* RunCrew — Cockpit Live PC, Blocs VMA à chaud, Talkie-Walkie Groupe/Privé & Bilans
+/* RunCrew — Cockpit Live PC, Blocs VMA à chaud, Talkie-Walkie Groupe/Ciblé & Bilans
    Chargé en defer après /js/club.js. Zéro onclick inline (CSP strict). */
 (() => {
   'use strict';
@@ -1271,21 +1271,34 @@
       if (map) map.invalidateSize();
     }, 140);
 
-    sessionRef = rtdb.ref(`coachSessions/${code}`);
-    sessionRef.on('value', (snap) => {
+    const attached = rtdb.ref(`coachSessions/${code}`);
+    sessionRef = attached;
+    function closeLive(accessLost) {
+      if (sessionRef !== attached) return;
+      rememberSession(null);
+      detachSession();
+      clearMapLayers();
+      clearCockpitTarget();
+      syncTargetDropdown([]);
+      updateHudMetrics([]);
+      if ($('cockpitRunnersList')) $('cockpitRunnersList').replaceChildren();
+      if ($('cockpitRunnerCount')) $('cockpitRunnerCount').textContent = '0';
+      $('cockpitLiveView').style.display = 'none';
+      $('cockpitSetupView').style.display = 'block';
+      if (accessLost) showToast('Accès à la séance interrompu. Vérifiez le compte coach.', true);
+    }
+    attached.on('value', (snap) => {
+      if (sessionRef !== attached) return;
       const current = snap.val();
       if (!current || current.coachId !== uid() || current.isActive === false ||
           (sessionData && !sameSession(current, sessionData))) {
-        rememberSession(null);
-        detachSession();
-        $('cockpitLiveView').style.display = 'none';
-        $('cockpitSetupView').style.display = 'block';
+        closeLive(false);
         return;
       }
       sessionData = current;
       renderLiveState();
-    });
-
+    }, () => closeLive(true));
+    if (sessionRef !== attached) return;
     chronoInterval = setInterval(tickTimers, 1000);
     renderLiveBlocksRow();
   }
@@ -1536,7 +1549,7 @@
     let html = '<option value="">📢 Tout le groupe (tous les écouteurs)</option>';
     runners.forEach((r) => {
       const spd = (Number(r.speed) || 0).toFixed(1);
-      html += `<option value="${esc(r.id)}" data-name="${esc(r.name || 'Coureur')}">🎯 ${esc(r.name || 'Coureur')} uniquement (${spd} km/h)</option>`;
+      html += `<option value="${esc(r.id)}" data-name="${esc(r.name || 'Coureur')}">🎯 ${esc(r.name || 'Coureur')} (${spd} km/h)</option>`;
     });
     if (sel.innerHTML !== html) {
       sel.innerHTML = html;
@@ -1620,7 +1633,7 @@
           <button type="button" class="runner-act-btn" data-act="center">🎯 Suivre</button>
           <button type="button" class="runner-act-btn ${isStopped ? 'act-restart' : 'act-stop'}" data-act="stopToggle">${isStopped ? '▶ Relancer' : '⏸ Stopper'}</button>
           <button type="button" class="runner-act-btn act-tts" data-act="writeTts">💬 Écrire (TTS)</button>
-          <button type="button" class="runner-act-btn act-mic" data-act="target">${targetedRunnerId === r.id ? '🎙️ Ciblé ✓' : '🎤 Micro privé'}</button>
+          <button type="button" class="runner-act-btn act-mic" data-act="target">${targetedRunnerId === r.id ? '🎙️ Ciblé ✓' : '🎤 Micro ciblé'}</button>
         </div>
       `;
 
@@ -1918,27 +1931,27 @@
   }
 
 
-  // ─── Ciblage Groupe vs 1 Coureur privé (Micro + TTS) ───
+  // ─── Ciblage Groupe vs 1 Coureur ciblé (Micro + TTS) ───
   function setTargetedRunner(runnerId, runnerName, focusInput) {
     targetedRunnerId = runnerId;
     targetedRunnerName = runnerName || 'Coureur';
     const pill = $('cockpitTargetPill');
     if (pill) {
       pill.classList.add('is-private');
-      pill.innerHTML = `🎯 Diffusion PRIVÉE : <strong>${esc(targetedRunnerName)}</strong> uniquement`;
+      pill.innerHTML = `🎯 Lecture ciblée : <strong>${esc(targetedRunnerName)}</strong>`;
     }
     if ($('cockpitTargetSelect')) $('cockpitTargetSelect').value = runnerId;
     if ($('btnClearTargetRunner')) $('btnClearTargetRunner').style.display = 'inline-flex';
     const input = $('cockpitFlashInput');
     if (input) {
-      input.placeholder = `Message privé lu en voix TTS dans les écouteurs de ${targetedRunnerName}…`;
+      input.placeholder = `Lecture TTS ciblée pour ${targetedRunnerName}…`;
       if (focusInput) {
         input.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(() => input.focus(), 180);
       }
     }
     renderLiveState();
-    showToast(`TTS & Micro ciblés sur ${targetedRunnerName} uniquement.`);
+    showToast(`Lecture ciblée pour ${targetedRunnerName}. Le groupe peut accéder au message.`);
   }
 
   function targetRunner(runnerId, runnerName) {
@@ -2039,7 +2052,7 @@
       pttStartedAt = Date.now();
       const btn = $('btnCockpitPtt');
       if (btn) btn.classList.add('recording');
-      if ($('pttLabel')) $('pttLabel').textContent = targetedRunnerId ? `DÉMO PRIVÉ (${targetedRunnerName})…` : 'DÉMO VOCAL GROUPE…';
+      if ($('pttLabel')) $('pttLabel').textContent = targetedRunnerId ? `DÉMO CIBLÉE (${targetedRunnerName})…` : 'DÉMO VOCAL GROUPE…';
       if ($('pttTimer')) {
         $('pttTimer').style.display = 'inline-block';
         $('pttTimer').textContent = '00:00';
@@ -2073,7 +2086,7 @@
       pttStartedAt = Date.now();
       const btn = $('btnCockpitPtt');
       if (btn) btn.classList.add('recording');
-      if ($('pttLabel')) $('pttLabel').textContent = targetedRunnerId ? `ENREGISTREMENT PRIVÉ (${targetedRunnerName})…` : 'PARLEZ AU GROUPE…';
+      if ($('pttLabel')) $('pttLabel').textContent = targetedRunnerId ? `ENREGISTREMENT CIBLÉ (${targetedRunnerName})…` : 'PARLEZ AU GROUPE…';
       if ($('pttTimer')) {
         $('pttTimer').style.display = 'inline-block';
         $('pttTimer').textContent = '00:00';
